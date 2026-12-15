@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+
+.input-field {
+  width: 100%;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.875rem;
+  outline: none;
+}
+
+.input-field:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgb(59 130 246 / 12%);
+}
+
+*{
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #3b82f6 #e2e8f0;
+  scrollbar-bg-color: #000000;
+  scrollbar-behavior: smooth;
+}

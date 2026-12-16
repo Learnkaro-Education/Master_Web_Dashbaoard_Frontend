@@ -1,16 +1,75 @@
-# React + Vite
+# DST Master Web Dashboard — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Frontend for the Dil Se Trader master dashboard, used to access dashboards and manage applications, staff and departments.
 
-Currently, two official plugins are available:
+## Tech stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- React 19 + Vite 8
+- React Router 7
+- Tailwind CSS 4
+- Axios
+- Lucide React icons
+- ESLint 10
 
-## React Compiler
+## Getting started
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+You need Node.js (`^20.19.0` or `>=22.12.0`) and the backend API running (by default at `http://localhost:5000`).
 
-## Expanding the ESLint configuration
+```bash
+git clone https://github.com/Learnkaro-Education/Master_Web_Dashbaoard_Frontend.git
+cd Master_Web_Dashbaoard_Frontend
+npm install
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Create a `.env` file in the project root:
+
+```env
+VITE_API_URL=http://localhost:5000
+```
+
+`VITE_API_URL` should always be set: the application service has no fallback value (the auth, staff and department services fall back to `http://localhost:5000`).
+
+Start the dev server:
+
+```bash
+npm run dev
+```
+
+The app runs at `http://localhost:5176`. Vite also proxies `/api` requests to `http://localhost:5000`.
+
+## Scripts
+
+| Command           | Description                          |
+| ----------------- | ------------------------------------ |
+| `npm run dev`     | Start the development server         |
+| `npm run build`   | Create a production build in `dist/` |
+| `npm run preview` | Preview the production build locally |
+| `npm run lint`    | Run ESLint                           |
+
+## Routes
+
+| Path                      | Page                   | Access      |
+| ------------------------- | ---------------------- | ----------- |
+| `/login`                  | Login                  | Public only |
+| `/dashboard`              | Dashboard              | Protected   |
+| `/dashboard/:dashboardId` | Specific dashboard     | Protected   |
+| `/applications`           | Application management | Protected   |
+| `/staff`                  | Staff management       | Protected   |
+| `/departments`            | Department management  | Protected   |
+
+`/` and any unknown path redirect to `/dashboard`.
+
+## Project structure
+
+```
+src/
+├── assets/       Images and SVGs
+├── components/   Header, Sidebar, route guards
+├── context/      Theme context
+├── pages/        Route-level pages
+├── services/     Backend API calls
+├── utils/        Permissions and application icons
+├── App.jsx       Route definitions
+├── main.jsx      Entry point
+└── index.css     Global styles
+```

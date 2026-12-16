@@ -1,6 +1,6 @@
-import { Activity, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { RefreshCw, AppWindow, LucideGraphPath, ActivityIcon, Bitcoin, ChevronRight, ExternalLink, ChartCandlestick } from "lucide-react";
+import { RefreshCw, AppWindow, ExternalLink, ChevronRight } from "lucide-react";
 
 import { authService } from "../services/authService";
 import Header from "../components/Header";
@@ -15,52 +15,12 @@ import applicationService from "../services/applicationService";
 
 // Fallback URLs for known applications.
 // Prefer the URL returned by the backend dashboard record.
-const applicationUrls = {
-  crypto: "https://crypto.dilsetrader.in/",
-  "crypto-trade": "https://crypto.dilsetrader.in/",
-  "market-mover": "https://marketmovers-kappa.vercel.app/",
-  "trade-poster": "https://trade.dilsetrader.in/",
-};
-
-
-// const FRONTEND_APPLICATIONS = [
-//   {
-//     id: "crypto",
-//     slug: "crypto",
-//     name: "Crypto",
-//     icon: Bitcoin,
-//     category: "Trading",
-//     type: "external",
-//     url: "https://crypto.dilsetrader.in/",
-//     description: "Access the Crypto trading platform.",
-//     is_active: true,
-//     order: 1,
-//   },
-//   {
-//     id: "market-mover",
-//     slug: "market-mover",
-//     name: "Market Mover",
-//     icon: ActivityIcon,
-//     category: "Trading",
-//     type: "external",
-//     url: "https://marketmovers-kappa.vercel.app/",
-//     description: "Access the Market Mover application.",
-//     is_active: true,
-//     order: 2,
-//   },
-//   {
-//     id: "trade-poster",
-//     slug: "trade-poster",
-//     name: "Trade Poster",
-//     icon: ChartCandlestick,
-//     category: "Trading",
-//     type: "external",
-//     url: "https://trade.dilsetrader.in/",
-//     description: "Access the Trade Poster application.",
-//     is_active: true,
-//     order: 3,
-//   },
-// ];
+// const applicationUrls = {
+//   crypto: "https://crypto.dilsetrader.in/",
+//   "crypto-trade": "https://crypto.dilsetrader.in/",
+//   "market-mover": "https://marketmovers-kappa.vercel.app/",
+//   "trade-poster": "https://trade.dilsetrader.in/",
+// };
 
 function normalizeDashboardList(data) {
   const user = data?.admin || data?.user || data?.data?.user || {};
@@ -126,7 +86,6 @@ export default function Dashboard() {
 
   const [accessError, setAccessError] = useState(false);
 
-
   const loadAccess = useCallback(async (showLoader = false) => {
     if (showLoader) setRefreshing(true);
 
@@ -167,11 +126,6 @@ export default function Dashboard() {
           url: app.url || app.external_url || "",
           description: app.description || "",
           // Convert backend icon names into actual React components.
-          // icon:
-          //   app.icon === "bitcoin" ? Bitcoin :
-          //     app.icon === "activity" ? ActivityIcon :
-          //       app.icon === "chart-candlestick" ? ChartCandlestick :
-          //         AppWindow,
           icon: getApplicationIcon(app),
         }));
 
@@ -196,7 +150,6 @@ export default function Dashboard() {
       setRefreshing(false);
     }
   }, [navigate]);
-
 
   // Load access on entry and after route navigation.
   useEffect(() => {
@@ -282,10 +235,10 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="h-screen bg-[#0b1020] flex items-center justify-center">
+      <div className="h-screen bg-bg-page flex items-center justify-center">
         <div className="text-center">
-          <RefreshCw className="animate-spin mx-auto text-blue-500" size={32} />
-          <p className="text-slate-400 mt-4 text-sm">
+          <RefreshCw className="animate-spin mx-auto text-brand" size={32} style={{ color: "currentColor" }} />
+          <p className="text-secondary mt-4 text-sm">
             Loading your workspace...
           </p>
         </div>
@@ -295,17 +248,17 @@ export default function Dashboard() {
 
   if (accessError) {
     return (
-      <div className="h-screen bg-[#0b1020] flex items-center justify-center p-5">
+      <div className="h-screen bg-bg-page flex items-center justify-center p-5">
         <div className="text-center max-w-sm">
-          <p className="text-white font-semibold">
+          <p className="text-primary font-semibold">
             Unable to load your workspace
           </p>
-          <p className="text-slate-400 text-sm mt-2">
+          <p className="text-secondary text-sm mt-2">
             Please check your connection and try again.
           </p>
           <button
             onClick={() => loadAccess(true)}
-            className="mt-5 px-5 py-3 bg-blue-600 rounded-xl text-white text-sm"
+            className="mt-5 btn btn-primary"
           >
             Try again
           </button>
@@ -320,7 +273,7 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="h-screen overflow-hidden bg-[#0b1020] text-white flex">
+    <div className="h-screen overflow-hidden bg-bg-page text-primary flex">
 
       <Sidebar
         user={user}
@@ -339,7 +292,7 @@ export default function Dashboard() {
         onOpenDepartments={() => navigate("/departments")}
       />
 
-      <main className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+      <main className={`flex-1 min-w-0 h-full flex flex-col overflow-hidden lg:transition-all lg:duration-300 ${collapsed ? 'lg:ml-[82px]' : 'lg:ml-[270px]'}`}>
 
         <Header
           user={user}
@@ -359,10 +312,10 @@ export default function Dashboard() {
           activeDashboard.url ? (
             <section className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white">
 
-              <div className="h-12 shrink-0 px-4 bg-[#151c30] border-b border-white/10 flex items-center justify-between">
+              <div className="h-12 shrink-0 px-4 bg-bg-elevated border-b border-border-subtle flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <span className="text-xs text-slate-300">
+                  <span className="w-2 h-2 rounded-full bg-success" />
+                  <span className="text-caption text-secondary">
                     {activeDashboard.name} Workspace
                   </span>
                 </div>
@@ -375,9 +328,9 @@ export default function Dashboard() {
                       "noopener,noreferrer"
                     )
                   }
-                  className="text-slate-400 hover:text-white hover:cursor-pointer flex items-center justify-center gap-1"
+                  className="text-secondary hover:text-primary transition-colors flex items-center gap-1"
                 >
-                  Open Separately <ExternalLink size={18} className="inline-block ml-1 -mt-1" />
+                  Open Separately <ExternalLink size={18} className="inline-block ml-1 -mt-1" style={{ color: "currentColor" }} />
                 </button>
               </div>
 
@@ -395,92 +348,105 @@ export default function Dashboard() {
             </section>
           ) : (
             <section className="flex-1 overflow-y-auto p-8">
-              <h2 className="text-xl font-semibold">
-                {activeDashboard.name}
-              </h2>
-              <p className="text-slate-400 mt-2">
-                This dashboard is assigned, but no page URL is configured.
-              </p>
+              <div className="container max-w-2xl mx-auto text-center">
+                <div className="w-16 h-16 rounded-2xl bg-brand-muted text-brand flex items-center justify-center mx-auto">
+                  <AppWindow size={32} style={{ color: "currentColor" }} />
+                </div>
+                <h2 className="text-h3 font-semibold mt-6">
+                  {activeDashboard.name}
+                </h2>
+                <p className="text-secondary text-sm mt-2">
+                  This dashboard is assigned, but no page URL is configured.
+                </p>
+                <button
+                  onClick={closeDashboard}
+                  className="mt-6 btn btn-secondary"
+                >
+                  Back to Applications
+                </button>
+              </div>
             </section>
           )
         ) : (
           /* APPLICATION HOME */
           <section className="flex-1 min-h-0 overflow-y-auto">
-            <div className="max-w-[1500px] mx-auto p-6 md:p-10">
+            <div className="container py-6 md:py-10">
 
               <div className="mb-10">
-                <p className="text-blue-400 text-xs font-semibold tracking-[2px] uppercase">
+                <p className="text-caption text-brand">
                   Dil Se Trader Workspace
                 </p>
 
-                <h2 className="text-3xl font-bold mt-3">
+                <h2 className="text-h2 font-bold mt-2">
                   Your Applications
                 </h2>
 
-                <p className="text-slate-400 text-sm mt-3 max-w-xl">
+                <p className="text-secondary text-sm mt-3 max-w-xl">
                   Open the business applications assigned to your account.
                 </p>
               </div>
 
               {refreshing && (
-                <p className="text-xs text-blue-400 mb-4">
+                <p className="text-caption text-brand mb-4">
                   Updating your access...
                 </p>
               )}
 
               {applications.length === 0 ? (
-                <div className="bg-[#151c30] border border-white/[0.08] rounded-2xl p-8 text-center">
-                  <AppWindow size={34} className="mx-auto text-slate-500" />
-                  <h3 className="font-semibold mt-4">
-                    No dashboards assigned yet
+                <div className="card card-padded text-center max-w-md mx-auto">
+                  <div className="w-16 h-16 rounded-2xl bg-brand-muted text-brand flex items-center justify-center mx-auto">
+                    <AppWindow size={32} style={{ color: "currentColor" }} />
+                  </div>
+                  <h3 className="text-h4 font-semibold mt-4">
+                    No applications assigned yet
                   </h3>
-                  <p className="text-sm text-slate-400 mt-2">
-                    Please contact your admin.
+                  <p className="text-secondary text-sm mt-2">
+                    Please contact your administrator.
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8 lg:gap-8 xl:gap-8">
                   {applications.map((app) => (
                     <article
                       key={app.id}
-                      className="group bg-[#1c2337] border border-white/[0.08] rounded-2xl p-6 transition hover:-translate-y-1 hover:border-blue-500/40 hover:shadow-xl hover:shadow-black/20"
+                      className="card card-interactive card-padded"
                     >
                       <div className="flex items-start justify-between">
-                        <div className="w-14 h-14 rounded-2xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
-                          <app.icon size={27} />
+                        <div className="w-12 h-12 rounded-lg bg-brand-muted text-brand flex items-center justify-center">
+                          <app.icon size={24} style={{ color: "currentColor" }} />
                         </div>
 
-                        {app.url && (
-                          <span className="text-[10px] font-semibold px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-400">
-                            <span className="inline-flex items-center gap-1 text-xs">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                              {' '}Connected
-                            </span>
+                        {/* {app.url && (
+                          <span className="badge badge-success badge-dot" style={{ "--color-dot": "var(--color-success)" }}>
+                            <span className="w-1.5 h-1.5 rounded-full" style={{ background: "var(--color-success)" }} />
+                            Connected
                           </span>
-                        )}
+                        )} */}
                       </div>
 
-                      <div className="mt-7">
-                        <p className="text-[10px] text-slate-500 font-semibold uppercase tracking-[1.5px]">
+                      <div className="mt-5">
+                        <p className="text-caption text-muted">
                           {app.category || app.department || ""}
                         </p>
-                        <h3 className="text-xl font-bold mt-2">
+                        <h3 className="text-lg font-semibold mt-1 text-primary">
                           {app.name}
                         </h3>
 
-                        <p className="text-sm text-slate-400 leading-6 mt-3 min-h-[48px]">
+                        <p className="text-sm text-secondary leading-6 mt-2 min-h-[48px]">
                           {app.description ||
                             "Open your assigned workspace and tools."}
                         </p>
                       </div>
 
-                      <div className="border-t border-white/[0.08] mt-6 pt-5">
+                      <div className="divider mt-5" />
+
+                      <div className="mt-5">
                         <button
                           onClick={() => handleSelectDashboard(app)}
-                          className="w-full py-3 rounded-xl text-sm font-semibold bg-blue-600 hover:bg-blue-500 text-white transition flex items-center justify-center gap-2"
+                          className="btn btn-primary btn-full"
                         >
                           Open Application
-                          <span><ChevronRight className="w-4 h-4" /></span>
+                          <ChevronRight size={16} style={{ color: "currentColor" }} />
                         </button>
                       </div>
                     </article>

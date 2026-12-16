@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -109,16 +108,35 @@ export default function ApplicationsManagement() {
       }
 
       setUser(currentUser);
-      setDashboards(getDashboards(profileResponse));
 
-      if (!canManageStaff(currentUser)) {
-        return;
-      }
+      const isSuperAdmin = canManageStaff(currentUser);
 
       const [appsResponse, departmentsResponse] = await Promise.all([
         applicationService.getAllApplications(),
         applicationService.getDepartments(),
       ]);
+
+      const applications = Array.isArray(appsResponse)
+        ? appsResponse
+        : appsResponse?.applications ||
+          appsResponse?.data?.applications ||
+          appsResponse?.data?.data?.applications ||
+          (Array.isArray(appsResponse?.data) ? appsResponse.data : []);
+
+      const visibleApplications = applications
+        .filter((app) => app && app.is_active !== false)
+        .map((app) => ({
+          ...app,
+          id: app.id,
+          slug: app.slug,
+          name: app.name,
+          category: app.category || "Other",
+          type: app.type || "external",
+          url: app.url || app.external_url || "",
+          description: app.description || "",
+        }));
+
+      setDashboards(visibleApplications);
 
       const applicationList = getList(appsResponse, "applications");
 
@@ -215,7 +233,7 @@ export default function ApplicationsManagement() {
         ...form,
         name: form.name.trim(),
         slug: form.slug.trim().toLowerCase(),
-        url: form.url.trim(),
+        url: form.type === "external" ? form.url.trim() : "",
         sort_order: Number(form.sort_order) || 0,
       };
 
@@ -331,10 +349,10 @@ export default function ApplicationsManagement() {
 
   if (loading) {
     return (
-      <div className="h-screen bg-[#0b1020] flex items-center justify-center text-white">
+      <div className="h-screen bg-bg-page flex items-center justify-center text-primary">
         <div className="text-center">
-          <RefreshCw size={30} className="mx-auto animate-spin text-blue-500" />
-          <p className="mt-4 text-sm text-slate-400">
+          <RefreshCw size={30} className="mx-auto animate-spin text-brand" />
+          <p className="mt-4 text-sm text-muted">
             Loading application management...
           </p>
         </div>
@@ -346,7 +364,7 @@ export default function ApplicationsManagement() {
   if (!canManageStaff(user)) return <NoAccess />;
 
   return (
-    <div className="h-screen overflow-hidden bg-[#0b1020] text-white flex">
+    <div className="h-screen overflow-hidden bg-bg-page text-primary flex">
       <Sidebar
         user={user}
         dashboards={dashboards}
@@ -366,7 +384,7 @@ export default function ApplicationsManagement() {
         onOpenDepartments={() => navigate("/departments")}
       />
 
-      <main className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+      <main className={`flex-1 min-w-0 h-full flex flex-col overflow-hidden lg:transition-all lg:duration-300 ${collapsed ? 'lg:ml-[82px]' : 'lg:ml-[270px]'}`}>
         <Header
           user={user}
           activeDashboard={null}
@@ -379,17 +397,17 @@ export default function ApplicationsManagement() {
         />
 
         <section className="flex-1 min-h-0 overflow-y-auto">
-          <div className="max-w-[1500px] mx-auto p-5 md:p-8 xl:p-10 space-y-7">
+          <div className="container py-5 md:py-8 lg:py-10 space-y-7">
 
             <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5">
               <div>
-                <p className="text-blue-400 text-xs font-semibold tracking-[2px] uppercase">
+                <p className="text-caption text-brand">
                   {user?.role === "super_admin" || user?.role === "superadmin" ? "Dil Se Trader / Administration" : "Administration"}
                 </p>
-                <h2 className="text-2xl md:text-3xl font-bold mt-3">
+                <h2 className="text-h2 font-bold mt-3">
                   Applications Management
                 </h2>
-                <p className="text-sm text-slate-400 mt-2">
+                <p className="text-sm text-muted mt-2">
                   Manage applications and control department access from one place.
                 </p>
               </div>
@@ -398,7 +416,7 @@ export default function ApplicationsManagement() {
                 <button
                   onClick={() => loadData(true)}
                   disabled={refreshing}
-                  className="flex items-center gap-2 px-4 py-3 rounded-xl border border-white/10 bg-[#151c30] text-slate-300 hover:bg-white/[0.08] text-sm"
+                  className="btn btn-secondary btn-sm"
                 >
                   <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
                   Refresh
@@ -406,7 +424,7 @@ export default function ApplicationsManagement() {
 
                 <button
                   onClick={openAddModal}
-                  className="flex items-center gap-2 px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold shadow-lg shadow-blue-950/30"
+                  className="btn btn-primary btn-sm"
                 >
                   <Plus size={18} />
                   Add Application
@@ -415,19 +433,21 @@ export default function ApplicationsManagement() {
             </div>
 
             {error && (
-              <div className="flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
+              <div className="alert alert-danger">
                 <AlertCircle size={18} className="shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
             )}
 
             {success && (
-              <div className="flex items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-300">
-                <Check size={18} className="shrink-0 mt-0.5" />
-                <span>{success}</span>
+              <div className="alert alert-success flex items-start justify-between">
+                <div className="flex items-start gap-3">
+                  <Check size={18} className="shrink-0 mt-0.5" />
+                  <span>{success}</span>
+                </div>
                 <button
                   onClick={() => setSuccess("")}
-                  className="ml-auto text-emerald-300/70 hover:text-white"
+                  className="text-brand/70 hover:text-primary"
                   aria-label="Dismiss message"
                 >
                   <X size={16} />
@@ -435,88 +455,94 @@ export default function ApplicationsManagement() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-              <StatCard
-                icon={AppWindow}
-                label="Total Applications"
-                value={apps.length}
-                detail="Applications in catalog"
-              />
-              <StatCard
-                icon={Power}
-                label="Active Applications"
-                value={activeCount}
-                detail="Available applications"
-                accent="text-emerald-400"
-              />
-              <StatCard
-                icon={AlertCircle}
-                label="Inactive Applications"
-                value={inactiveCount}
-                detail="Currently disabled"
-                accent="text-amber-400"
-              />
-              <StatCard
-                icon={Users}
-                label="Assigned Applications"
-                value={assignedCount}
-                detail="Assigned to departments"
-                accent="text-blue-400"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="stat-card">
+                <div className="stat-icon stat-icon-brand">
+                  <AppWindow size={19} />
+                </div>
+                <div className="stat-content">
+                  <p className="stat-label">Total Applications</p>
+                  <p className="stat-value">{apps.length}</p>
+                  <p className="stat-detail">Applications in catalog</p>
+                </div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-icon stat-icon-success">
+                  <Power size={19} />
+                </div>
+                <div className="stat-content">
+                  <p className="stat-label">Active Applications</p>
+                  <p className="stat-value">{activeCount}</p>
+                  <p className="stat-detail">Available applications</p>
+                </div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-icon stat-icon-warning">
+                  <AlertCircle size={19} />
+                </div>
+                <div className="stat-content">
+                  <p className="stat-label">Inactive Applications</p>
+                  <p className="stat-value">{inactiveCount}</p>
+                  <p className="stat-detail">Currently disabled</p>
+                </div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-icon stat-icon-brand">
+                  <Users size={19} />
+                </div>
+                <div className="stat-content">
+                  <p className="stat-label">Assigned Applications</p>
+                  <p className="stat-value">{assignedCount}</p>
+                  <p className="stat-detail">Assigned to departments</p>
+                </div>
+              </div>
             </div>
 
-            <div className="rounded-2xl border border-white/[0.08] bg-[#151c30] overflow-hidden">
-              <div className="p-5 md:p-6 border-b border-white/[0.08]">
-                <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+            <div className="card card-bordered">
+              <div className="card-header">
+                <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 pb-4">
                   <div>
-                    <h3 className="font-semibold text-lg">All Applications</h3>
-                    <p className="text-xs text-slate-500 mt-1">
+                    <h3 className="card-title">All Applications</h3>
+                    <p className="text-caption text-muted mt-1">
                       {filteredApps.length} of {apps.length} applications
                     </p>
                   </div>
 
                   <div className="flex flex-col sm:flex-row gap-3">
-                    <div className="relative">
-                      <Search
-                        size={17}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
-                      />
+                    <div className="field field-with-icon w-full sm:w-64">
+                      <Search size={17} className="field-icon" />
                       <input
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                         placeholder="Search applications..."
-                        className="w-full sm:w-64 rounded-xl bg-[#0b1020] border border-white/10 pl-10 pr-4 py-3 text-sm text-white outline-none focus:border-blue-500"
+                        className="field-input"
                       />
                     </div>
 
-                    <div className="relative">
+                    <div className="field w-full sm:w-40">
                       <select
                         value={statusFilter}
                         onChange={(event) => setStatusFilter(event.target.value)}
-                        className="appearance-none rounded-xl bg-[#0b1020] border border-white/10 pl-4 pr-12 py-3 text-sm text-slate-300 outline-none focus:border-blue-500 cursor-pointer"
+                        className="field-select"
                       >
                         <option value="all">All statuses</option>
                         <option value="active">Active</option>
                         <option value="inactive">Inactive</option>
                       </select>
-                      <ChevronDown
-                        size={16}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
-                      />
                     </div>
 
-                    <div className="flex rounded-xl border border-white/10 bg-[#0b1020] p-1">
+                    <div className="btn-group" role="group" aria-label="View options">
                       <button
                         onClick={() => setView("table")}
                         title="Table view"
-                        className={`p-2 rounded-lg ${view === "table" ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white"}`}
+                        className={`btn btn-ghost btn-sm ${view === "table" ? "btn-primary" : ""}`}
                       >
                         <List size={18} />
                       </button>
                       <button
                         onClick={() => setView("grid")}
                         title="Grid view"
-                        className={`p-2 rounded-lg ${view === "grid" ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white"}`}
+                        className={`btn btn-ghost btn-sm ${view === "grid" ? "btn-primary" : ""}`}
                       >
                         <LayoutGrid size={18} />
                       </button>
@@ -526,52 +552,52 @@ export default function ApplicationsManagement() {
               </div>
 
               {refreshing && (
-                <div className="px-6 py-2 text-xs text-blue-400">
+                <div className="px-6 py-2 text-xs text-brand">
                   Updating application data...
                 </div>
               )}
 
               {filteredApps.length === 0 ? (
-                <div className="p-12 text-center">
-                  <AppWindow size={36} className="mx-auto text-slate-600" />
-                  <h3 className="font-semibold mt-4">No applications found</h3>
-                  <p className="text-sm text-slate-500 mt-2">
+                <div className="card-body empty-state">
+                  <AppWindow size={36} className="empty-state-icon" />
+                  <h3 className="empty-state-title">No applications found</h3>
+                  <p className="empty-state-description">
                     Try another search or add a new application.
                   </p>
                 </div>
               ) : view === "table" ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[900px] text-left text-sm">
-                    <thead className="bg-[#1c253b] text-[10px] uppercase tracking-wider text-slate-500">
+                <div className="table-wrapper">
+                  <table className="table">
+                    <thead>
                       <tr>
-                        <th className="px-6 py-4">Application</th>
-                        <th className="px-5 py-4">Category</th>
-                        <th className="px-5 py-4">Type</th>
-                        <th className="px-5 py-4">Status</th>
-                        <th className="px-5 py-4">Departments</th>
-                        <th className="px-6 py-4 text-right">Actions</th>
+                        <th>Application</th>
+                        <th>Category</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Departments</th>
+                        <th className="text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
+                    <tbody>
                       {filteredApps.map((app) => (
-                        <tr key={app.id} className="hover:bg-white/[0.025]">
-                          <td className="px-6 py-4">
+                        <tr key={app.id}>
+                          <td>
                             <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
+                              <div className="w-10 h-10 rounded-xl bg-brand-muted text-brand flex items-center justify-center">
                                 {(() => {
                                   const Icon = getApplicationIcon(app);
                                   return <Icon size={19} />;
                                 })()}
                               </div>
                               <div className="min-w-0">
-                                <p className="font-semibold text-white">{app.name}</p>
-                                <p className="text-xs text-slate-500 mt-1">{app.slug}</p>
+                                <p className="font-semibold text-primary">{app.name}</p>
+                                <p className="text-caption text-muted mt-1 lowercase!">{app.slug}</p>
                                 {app.url && (
                                   <a
                                     href={app.url}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="mt-1 inline-flex max-w-[250px] items-center gap-1 truncate text-xs text-blue-400 hover:text-blue-300"
+                                    className="mt-1 inline-flex max-w-[250px] items-center gap-1 truncate text-caption text-brand lowercase! hover:text-brand-muted"
                                   >
                                     {app.url}
                                     <ExternalLink size={11} />
@@ -580,22 +606,47 @@ export default function ApplicationsManagement() {
                               </div>
                             </div>
                           </td>
-                          <td className="px-5 py-4 text-slate-300">{app.category || "Other"}</td>
-                          <td className="px-5 py-4 text-slate-300 capitalize">{app.type || "external"}</td>
-                          <td className="px-5 py-4">
-                            <StatusPill active={app.is_active} />
+                          <td className="text-secondary">{app.category || "Other"}</td>
+                          <td className="text-secondary capitalize">{app.type || "external"}</td>
+                          <td>
+                            <span className={`badge ${app.is_active ? "badge-success" : "badge-neutral"}`}>
+                              {app.is_active ? "Active" : "Inactive"}
+                            </span>
                           </td>
-                          <td className="px-5 py-4 text-slate-300">
+                          <td className="text-secondary">
                             {(app.departments || []).length} assigned
                           </td>
-                          <td className="px-6 py-4">
-                            <ActionButtons
-                              app={app}
-                              onAssign={openAssignment}
-                              onEdit={openEditModal}
-                              onToggle={toggleStatus}
-                              onDelete={deleteApp}
-                            />
+                          <td className="text-right">
+                            <div className="flex flex-wrap justify-end gap-2">
+                              <button
+                                onClick={() => openAssignment(app)}
+                                title="Assign departments"
+                                className="btn btn-ghost btn-sm"
+                              >
+                                <Users size={16} />
+                              </button>
+                              <button
+                                onClick={() => openEditModal(app)}
+                                title="Edit application"
+                                className="btn btn-ghost btn-sm"
+                              >
+                                <Pencil size={16} />
+                              </button>
+                              <button
+                                onClick={() => toggleStatus(app)}
+                                title={app.is_active ? "Disable application" : "Enable application"}
+                                className="btn btn-ghost btn-sm"
+                              >
+                                <Power size={16} />
+                              </button>
+                              <button
+                                onClick={() => deleteApp(app)}
+                                title="Delete application"
+                                className="btn btn-ghost btn-sm btn-danger"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -603,40 +654,65 @@ export default function ApplicationsManagement() {
                   </table>
                 </div>
               ) : (
-                <div className="p-5 md:p-6 grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5 md:gap-6 p-5 md:p-6">
                   {filteredApps.map((app) => (
                     <article
                       key={app.id}
-                      className="rounded-2xl border border-white/[0.08] bg-[#1c253b] p-5 hover:border-blue-500/40 transition"
+                      className="card card-bordered card-interactive card-padded"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
+                        <div className="w-12 h-12 rounded-xl bg-brand-muted text-brand flex items-center justify-center">
                           {(() => {
                             const Icon = getApplicationIcon(app);
                             return <Icon size={23} />;
                           })()}
                         </div>
-                        <StatusPill active={app.is_active} />
+                        <span className={`badge ${app.is_active ? "badge-success" : "badge-neutral"}`}>
+                          {app.is_active ? "Active" : "Inactive"}
+                        </span>
                       </div>
 
                       <h3 className="font-semibold text-lg mt-5">{app.name}</h3>
-                      <p className="text-xs text-slate-500 mt-1">{app.slug}</p>
-                      <p className="text-sm text-slate-400 mt-3 min-h-10">
+                      <p className="text-caption text-muted mt-1">{app.slug}</p>
+                      <p className="text-sm text-secondary mt-3 min-h-10">
                         {app.description || "No description provided."}
                       </p>
 
-                      <div className="flex items-center justify-between mt-5 pt-4 border-t border-white/[0.08] text-xs text-slate-400">
+                      <div className="flex items-center justify-between mt-5 pt-4 border-t border-border-subtle text-sm text-secondary">
                         <span>{app.category || "Other"}</span>
                         <span>{(app.departments || []).length} departments</span>
                       </div>
 
-                      <ActionButtons
-                        app={app}
-                        onAssign={openAssignment}
-                        onEdit={openEditModal}
-                        onToggle={toggleStatus}
-                        onDelete={deleteApp}
-                      />
+                      <div className="flex flex-wrap justify-end gap-2 mt-4 pt-4 border-t border-border-subtle">
+                        <button
+                          onClick={() => openAssignment(app)}
+                          title="Assign departments"
+                          className="btn btn-ghost btn-sm"
+                        >
+                          <Users size={16} />
+                        </button>
+                        <button
+                          onClick={() => openEditModal(app)}
+                          title="Edit application"
+                          className="btn btn-ghost btn-sm"
+                        >
+                          <Pencil size={16} />
+                        </button>
+                        <button
+                          onClick={() => toggleStatus(app)}
+                          title={app.is_active ? "Disable application" : "Enable application"}
+                          className="btn btn-ghost btn-sm"
+                        >
+                          <Power size={16} />
+                        </button>
+                        <button
+                          onClick={() => deleteApp(app)}
+                          title="Delete application"
+                          className="btn btn-ghost btn-sm btn-danger"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </article>
                   ))}
                 </div>
@@ -647,308 +723,235 @@ export default function ApplicationsManagement() {
       </main>
 
       {modal === "form" && (
-        <Modal
-          title={editingApp ? "Edit Application" : "Add Application"}
-          onClose={() => !saving && setModal("")}
+        <div
+          className="modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setModal("");
+          }}
         >
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <Field label="Application Name">
-              <input
-                required
-                name="name"
-                value={form.name}
-                onChange={updateField}
-                placeholder="e.g. Crypto"
-                className="modal-input"
-              />
-            </Field>
-
-            <Field label="Slug">
-              <input
-                required
-                name="slug"
-                value={form.slug}
-                onChange={updateField}
-                placeholder="e.g. crypto"
-                pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                className="modal-input"
-              />
-            </Field>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Category">
-                <input
-                  name="category"
-                  value={form.category}
-                  onChange={updateField}
-                  className="modal-input"
-                  placeholder="e.g. Trading"
-                />
-              </Field>
-
-              <Field label="Application Type">
-                <select
-                  name="type"
-                  value={form.type}
-                  onChange={updateField}
-                  className="modal-input"
-                >
-                  <option value="external">External</option>
-                  <option value="internal">Internal</option>
-                </select>
-              </Field>
-            </div>
-
-            <Field
-              label="Application URL"
-              hint={
-                form.type === "internal"
-                  ? "Optional for internal apps"
-                  : undefined
-              }
-            >
-              <input
-                type="url"
-                name="url"
-                value={form.url}
-                onChange={updateField}
-                placeholder="https://example.com"
-                className="modal-input"
-              />
-            </Field>
-
-            <Field label="Icon name">
-              <input
-                name="icon"
-                value={form.icon}
-                onChange={updateField}
-                placeholder="app-window"
-                className="modal-input"
-              />
-            </Field>
-
-            <Field label="Description">
-              <textarea
-                name="description"
-                value={form.description}
-                onChange={updateField}
-                rows={3}
-                placeholder="What is this application used for?"
-                className="modal-input resize-y"
-              />
-            </Field>
-
-            <Field label="Sort order">
-              <input
-                type="number"
-                name="sort_order"
-                value={form.sort_order}
-                onChange={updateField}
-                className="modal-input"
-              />
-            </Field>
-
-            <label className="flex items-center gap-3 text-sm text-slate-300">
-              <input
-                type="checkbox"
-                name="is_active"
-                checked={form.is_active}
-                onChange={updateField}
-                className="accent-blue-500 w-4 h-4"
-              />
-              Application is active
-            </label>
-
-            <div className="flex justify-end gap-3 pt-3">
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <div className="modal-header">
+              <h3 id="modal-title" className="modal-title">
+                {editingApp ? "Edit Application" : "Add Application"}
+              </h3>
               <button
-                type="button"
-                disabled={saving}
-                onClick={() => setModal("")}
-                className="px-5 py-3 rounded-xl border border-white/10 text-sm text-slate-300 hover:bg-white/[0.06]"
+                onClick={() => !saving && setModal("")}
+                className="modal-close"
+                aria-label="Close modal"
               >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold disabled:opacity-50"
-              >
-                {saving ? "Saving..." : editingApp ? "Save Changes" : "Create Application"}
+                <X size={19} />
               </button>
             </div>
-          </form>
-        </Modal>
+            <div className="modal-body">
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="field">
+                  <label className="field-label">Application Name</label>
+                  <input
+                    required
+                    name="name"
+                    value={form.name}
+                    onChange={updateField}
+                    placeholder="e.g. Crypto"
+                    className="field-input"
+                  />
+                </div>
+
+                <div className="field">
+                  <label className="field-label">Slug</label>
+                  <input
+                    required
+                    name="slug"
+                    value={form.slug}
+                    onChange={updateField}
+                    placeholder="e.g. crypto"
+                    pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                    className="field-input"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="field">
+                    <label className="field-label">Category</label>
+                    <input
+                      name="category"
+                      value={form.category}
+                      onChange={updateField}
+                      className="field-input"
+                      placeholder="e.g. Trading"
+                    />
+                  </div>
+
+                  <div className="field">
+                    <label className="field-label">Application Type</label>
+                    <select
+                      name="type"
+                      value={form.type}
+                      onChange={updateField}
+                      className="field-select"
+                    >
+                      <option value="external">External</option>
+                      <option value="internal">Internal</option>
+                    </select>
+                  </div>
+                </div>
+
+                {form.type === "external" && (
+                  <div className="field">
+                    <label className="field-label">Application URL</label>
+                    <input
+                      type="url"
+                      name="url"
+                      value={form.url}
+                      onChange={updateField}
+                      placeholder="https://example.com"
+                      className="field-input"
+                    />
+                  </div>
+                )}
+
+                <div className="field">
+                  <label className="field-label">Icon name</label>
+                  <input
+                    name="icon"
+                    value={form.icon}
+                    onChange={updateField}
+                    placeholder="app-window"
+                    className="field-input"
+                  />
+                </div>
+
+                <div className="field">
+                  <label className="field-label">Description</label>
+                  <textarea
+                    name="description"
+                    value={form.description}
+                    onChange={updateField}
+                    rows={3}
+                    placeholder="What is this application used for?"
+                    className="field-textarea"
+                  />
+                </div>
+
+                <div className="field">
+                  <label className="field-label">Sort order</label>
+                  <input
+                    type="number"
+                    name="sort_order"
+                    value={form.sort_order}
+                    onChange={updateField}
+                    className="field-input"
+                  />
+                </div>
+
+                <label className="field field-checkbox">
+                  <input
+                    type="checkbox"
+                    name="is_active"
+                    checked={form.is_active}
+                    onChange={updateField}
+                    className="field-checkbox-input"
+                  />
+                  <span className="field-checkbox-label">Application is active</span>
+                </label>
+
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setModal("")}
+                    className="btn btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="btn btn-primary"
+                  >
+                    {saving ? "Saving..." : editingApp ? "Save Changes" : "Create Application"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
       )}
 
       {modal === "assign" && (
-        <Modal
-          title={`Assign Departments — ${assigningApp?.name || ""}`}
-          onClose={() => !saving && setModal("")}
+        <div
+          className="modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setModal("");
+          }}
         >
-          <p className="text-sm text-slate-400 mb-5">
-            Select which departments can access this application.
-          </p>
-
-          <div className="max-h-72 overflow-y-auto space-y-2">
-            {departments.length === 0 ? (
-              <p className="text-sm text-slate-500 p-4 text-center">
-                No active departments were returned by the server.
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="assign-modal-title">
+            <div className="modal-header">
+              <h3 id="assign-modal-title" className="modal-title">
+                Assign Departments - {assigningApp?.name || ""}
+              </h3>
+              <button
+                onClick={() => !saving && setModal("")}
+                className="modal-close"
+                aria-label="Close modal"
+              >
+                <X size={19} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <p className="text-sm text-secondary mb-5">
+                Select which departments can access this application.
               </p>
-            ) : (
-              departments.map((department) => (
-                <label
-                  key={department.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0b1020] p-4 cursor-pointer hover:border-blue-500/40"
+
+              <div className="flex flex-wrap gap-3">
+                  {departments.length === 0 ? (
+                    <p className="text-sm text-muted p-4 text-center">
+                      No active departments were returned by the server.
+                    </p>
+                  ) : (
+                    departments.map((department) => {
+                      const isSelected = selectedDepartments.includes(Number(department.id));
+                      return (
+                        <label
+                          key={department.id}
+                          className={`cursor-pointer px-4 py-2 rounded-full border text-sm transition-colors ${
+                            isSelected
+                              ? "bg-brand text-white border-brand"
+                              : "bg-bg-card hover:bg-bg-elevated border-border-default text-primary"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleDepartment(department.id)}
+                            className="hidden"
+                          />
+                          {department.name}
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+
+              <div className="modal-footer">
+                <button
+                  disabled={saving}
+                  onClick={() => setModal("")}
+                  className="btn btn-secondary"
                 >
-                  <span className="text-sm text-slate-200">{department.name}</span>
-                  <input
-                    type="checkbox"
-                    checked={selectedDepartments.includes(Number(department.id))}
-                    onChange={() => toggleDepartment(department.id)}
-                    className="w-4 h-4 accent-blue-500"
-                  />
-                </label>
-              ))
-            )}
+                  Cancel
+                </button>
+                <button
+                  disabled={saving}
+                  onClick={saveAssignments}
+                  className="btn btn-primary"
+                >
+                  {saving ? "Saving..." : "Save Assignments"}
+                </button>
+              </div>
+            </div>
           </div>
-
-          <div className="flex justify-end gap-3 mt-6">
-            <button
-              disabled={saving}
-              onClick={() => setModal("")}
-              className="px-5 py-3 rounded-xl border border-white/10 text-sm text-slate-300"
-            >
-              Cancel
-            </button>
-            <button
-              disabled={saving}
-              onClick={saveAssignments}
-              className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold disabled:opacity-50"
-            >
-              {saving ? "Saving..." : "Save Assignments"}
-            </button>
-          </div>
-        </Modal>
+        </div>
       )}
-
-      <style>{`
-        .modal-input {
-          width: 100%;
-          border: 1px solid rgba(255,255,255,.12);
-          background: #0b1020;
-          color: white;
-          border-radius: 12px;
-          padding: 11px 13px;
-          font-size: 14px;
-          outline: none;
-        }
-        .modal-input:focus {
-          border-color: #3b82f6;
-        }
-        .modal-input::placeholder {
-          color: #64748b;
-        }
-        .modal-input option {
-          background: #151c30;
-          color: white;
-        }
-      `}</style>
-    </div>
-  );
-}
-
-function StatCard({ icon: Icon, label, value, detail, accent = "text-blue-400" }) {
-  return (
-    <div className="rounded-2xl border border-white/[0.08] bg-[#151c30] p-5">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-400">{label}</p>
-        <div className={`w-10 h-10 rounded-xl bg-white/[0.05] flex items-center justify-center ${accent}`}>
-          <Icon size={19} />
-        </div>
-      </div>
-      <p className="text-3xl font-bold mt-4">{value}</p>
-      <p className="text-xs text-slate-500 mt-1">{detail}</p>
-    </div>
-  );
-}
-
-function StatusPill({ active }) {
-  return (
-    <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold ${active
-      ? "bg-emerald-500/10 text-emerald-400"
-      : "bg-slate-500/10 text-slate-400"
-      }`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${active ? "bg-emerald-400" : "bg-slate-500"}`} />
-      {active ? "Active" : "Inactive"}
-    </span>
-  );
-}
-
-function ActionButtons({ app, onAssign, onEdit, onToggle, onDelete }) {
-  return (
-    <div className="flex flex-wrap justify-end gap-2 mt-3">
-      <button
-        onClick={() => onAssign(app)}
-        title="Assign departments"
-        className="p-2 rounded-lg border border-white/10 text-slate-400 hover:text-blue-400 hover:border-blue-500/40"
-      >
-        <Users size={16} />
-      </button>
-      <button
-        onClick={() => onEdit(app)}
-        title="Edit application"
-        className="p-2 rounded-lg border border-white/10 text-slate-400 hover:text-blue-400 hover:border-blue-500/40"
-      >
-        <Pencil size={16} />
-      </button>
-      <button
-        onClick={() => onToggle(app)}
-        title={app.is_active ? "Disable application" : "Enable application"}
-        className="p-2 rounded-lg border border-white/10 text-slate-400 hover:text-amber-400 hover:border-amber-500/40"
-      >
-        <Power size={16} />
-      </button>
-      <button
-        onClick={() => onDelete(app)}
-        title="Delete application"
-        className="p-2 rounded-lg border border-white/10 text-slate-400 hover:text-red-400 hover:border-red-500/40"
-      >
-        <Trash2 size={16} />
-      </button>
-    </div>
-  );
-}
-
-function Field({ label, children }) {
-  return (
-    <label className="block space-y-2">
-      <span className="text-xs font-semibold text-slate-400">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function Modal({ title, children, onClose }) {
-  return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 bg-[#151c30] p-5 md:p-7 shadow-2xl">
-        <div className="flex items-center justify-between gap-4 mb-6">
-          <h3 className="text-lg font-bold text-white">{title}</h3>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06]"
-            aria-label="Close modal"
-          >
-            <X size={19} />
-          </button>
-        </div>
-        {children}
-      </div>
     </div>
   );
 }

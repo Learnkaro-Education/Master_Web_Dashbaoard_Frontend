@@ -1,16 +1,8 @@
 import { useState } from "react";
-import {
-  Menu,
-  Settings,
-  ChevronDown,
-  MonitorSmartphone,
-  LogOut,
-  Radio,
-  ArrowLeft,
-  ExternalLink,
-} from "lucide-react";
+import { Menu, ChevronDown, MonitorSmartphone, LogOut, ArrowLeft, Moon, Sun, Settings, X, Bell } from "lucide-react";
 
 import { can } from "../utils/permissions";
+import { useTheme } from "../context/ThemeContext";
 
 function TradeActions({ user }) {
   return (
@@ -43,6 +35,7 @@ export default function Header({
   onCloseDashboard,
 }) {
   const [profileOpen, setProfileOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
 
   const isSuperAdmin = user?.role === "super_admin" || user?.role === "superadmin";
 
@@ -57,77 +50,73 @@ export default function Header({
       : user?.department || user?.department_name || "Employee";
 
   return (
-    <header className="h-[82px] shrink-0 bg-[#101629] border-b border-white/[0.08] px-4 md:px-7 flex items-center justify-between gap-3 relative z-30">
-
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="h-[82px] shrink-0 bg-bg-elevated/80 backdrop-blur-lg border-b border-border-subtle px-4 md:px-6 flex items-center justify-between gap-4 relative z-30">
+      <div className="flex items-center gap-4 min-w-0">
         <button
           onClick={onMenuClick}
-          className="text-slate-400 hover:text-white lg:hidden"
+          className="p-1.5 rounded-lg text-secondary hover:text-primary hover:bg-bg-card-hover active:scale-95 lg:hidden"
           aria-label="Open navigation"
         >
-          <Menu size={22} />
+          <Menu size={22} style={{ color: "currentColor" }} />
         </button>
 
         {activeDashboard ? (
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-4 min-w-0">
             <button
               onClick={onCloseDashboard}
-              className="text-slate-400 hover:text-white flex items-center gap-2 text-sm"
+              className="btn btn-ghost btn-sm"
             >
-              <ArrowLeft size={18} />
+              <ArrowLeft size={18} style={{ color: "currentColor" }} />
               <span className="hidden sm:inline">Back</span>
             </button>
 
-            <div className="w-px h-7 bg-white/10" />
+            <div className="w-px h-7 bg-border-subtle" />
 
             <div className="min-w-0">
-              <h1 className="font-semibold text-sm md:text-base truncate">
+              <h1 className="font-semibold text-sm md:text-base truncate text-primary">
                 {activeDashboard.name || activeDashboard.title}
               </h1>
-              <p className="text-xs text-slate-500 mt-1">
-                Running inside Dil Se Trader
+              <p className="text-caption text-muted mt-1">
+                Running in Dil Se Trader
               </p>
             </div>
-
-            {/* {(activeDashboard.url || activeDashboard.external) && (
-              <ExternalLink size={14} className="text-slate-500" />
-            )} */}
           </div>
         ) : (
           <div className="min-w-0">
-            <h1 className="text-base md:text-xl font-bold truncate">
+            <h1 className="text-base md:text-lg font-semibold truncate text-primary">
               Hey, {name}.
             </h1>
-            <p className="text-xs text-slate-500 mt-1 truncate">
-                            Welcome to your workspace
+            <p className="text-caption text-muted mt-1 truncate">
+              Welcome to your workspace
             </p>
           </div>
         )}
       </div>
 
-      <div className="flex items-center gap-3 shrink-0">
-
-        {/* SETTINGS */}
+      <div className="flex items-center gap-2 shrink-0">
+        {/* THEME TOGGLE */}
         <button
-          onClick={onSettings}
-          title="Settings"
-          className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06]"
+          onClick={toggleTheme}
+          className="btn btn-ghost btn-icon"
+          aria-label="Toggle theme"
+          title="Toggle theme"
         >
-          <Settings size={19} />
+          <Sun size={19} className={theme === "dark" ? "block" : "hidden"} style={{ color: "currentColor" }} />
+          <Moon size={19} className={theme === "light" ? "block" : "hidden"} style={{ color: "currentColor" }} />
         </button>
 
         {/* PROFILE MENU */}
         <div className="relative">
           <button
             onClick={() => setProfileOpen((value) => !value)}
-            className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-white/[0.06]"
+            className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-bg-card-hover active:scale-95 transition-colors"
             aria-expanded={profileOpen}
             aria-label="User menu"
           >
-            <div className="w-9 h-9 rounded-full bg-blue-500/15 border border-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-sm">
+            <div className="w-9 h-9 rounded-full bg-brand-muted border border-brand text-brand flex items-center justify-center font-semibold text-sm">
               {name.charAt(0).toUpperCase()}
             </div>
-            <ChevronDown size={15} className="text-slate-400 hidden sm:block" />
+            <ChevronDown size={15} className="text-muted hidden sm:block" style={{ color: "currentColor" }} />
           </button>
 
           {profileOpen && (
@@ -138,12 +127,12 @@ export default function Header({
                 onClick={() => setProfileOpen(false)}
               />
 
-              <div className="absolute right-0 top-14 z-50 w-60 bg-[#1b253b] border border-white/10 rounded-xl shadow-2xl p-2">
-                <div className="px-3 py-3 border-b border-white/10 mb-2">
-                  <p className="text-sm font-semibold text-white truncate">
+              <div className="absolute right-0 top-full mt-2 z-50 w-56 bg-bg-card border border-border-default rounded-xl shadow-xl p-2">
+                <div className="px-3 py-3 border-b border-border-subtle mb-2">
+                  <p className="text-sm font-semibold text-primary truncate">
                     {name}
                   </p>
-                  <p className="text-xs text-slate-400 mt-1">
+                  <p className="text-caption text-muted mt-1">
                     {department}
                   </p>
                 </div>
@@ -151,13 +140,26 @@ export default function Header({
                 {/* <button
                   onClick={() => {
                     setProfileOpen(false);
-                    onMyDevices();
+                    onSettings?.();
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg text-sm text-slate-300 hover:bg-white/[0.06]"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-secondary hover:bg-bg-card-hover active:scale-95 transition-colors"
                 >
-                  <MonitorSmartphone size={17} />
+                  <Settings size={17} style={{ color: "currentColor" }} />
+                  Settings
+                </button>
+
+                <button
+                  onClick={() => {
+                    setProfileOpen(false);
+                    onMyDevices?.();
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-secondary hover:bg-bg-card-hover active:scale-95 transition-colors"
+                >
+                  <MonitorSmartphone size={17} style={{ color: "currentColor" }} />
                   My Devices
                 </button> */}
+
+                {/* <div className="divider my-2" /> */}
 
                 <button
                   onClick={() => {
@@ -165,9 +167,9 @@ export default function Header({
                     onLogout();
                   }}
                   disabled={logoutLoading}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg text-sm text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-danger hover:bg-danger-muted active:scale-95 disabled:opacity-50 transition-colors"
                 >
-                  <LogOut size={17} />
+                  <LogOut size={17} style={{ color: "currentColor" }} />
                   {logoutLoading ? "Logging out..." : "Logout"}
                 </button>
               </div>

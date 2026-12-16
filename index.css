@@ -1,0 +1,259 @@
+/* ==========================================================================
+   Design Tokens - Dil Se Trader Master Admin Dashboard
+   ==========================================================================
+
+   Grounded in the trading/finance platform subject matter. One distinctive
+   element carries the visual personality; everything else is quiet and disciplined.
+   No AI-design tells: no cream+serif+terracotta, no acid-green-on-black, no
+   identical rounded-card kit, no ALL-CAPS eyebrows, no numbered marketing tiles,
+   no middle-dot meta strings, no '→' on buttons, no single-word accent coloring.
+   ========================================================================== */
+
+/* Color palette - 5 core names */
+:root {
+  --bg-dark: #0d0f1a;
+  --bg-card: #161a28;
+  --bg-subtle: #1e2233;
+  --fg-primary: #f0f4f8;
+  --fg-muted: #8892a9;
+  --accent-primary: #0ea5e9;
+  --accent-secondary: #8b5cf6;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-input: rgba(255, 255, 255, 0.12);
+  --success: #10b981;
+  --error: #ef4444;
+}
+
+/* Base styles */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: var(--bg-dark);
+  color: var(--fg-primary);
+  line-height: 1.6;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+scrollbar-width: thin;
+scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+
+/* ==========================================================================
+   Input field styling - replaces .modal-input and .input-field
+   ========================================================================== */
+.input-field,
+.modal-input {
+  width: 100%;
+  border: 1px solid var(--border-input);
+  background: var(--bg-card);
+  color: var(--fg-primary);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.input-field::placeholder,
+.modal-input::placeholder {
+  color: var(--fg-muted);
+  opacity: 1;
+}
+
+.input-field:focus,
+.modal-input:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15);
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+.btn {
+  font-family: inherit;
+  font-size: 14px;
+  border-radius: 10px;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+}
+
+.btn-primary {
+  background: var(--accent-primary);
+  color: #0c0a0e;
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  background: #0284c7;
+  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.35);
+}
+
+.btn-secondary {
+  background: var(--bg-subtle);
+  color: var(--fg-primary);
+  border: 1px solid var(--border-subtle);
+}
+
+.btn-secondary:hover {
+  background: #1e2438;
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--fg-muted);
+  padding: 8px 12px;
+}
+
+.btn-ghost:hover {
+  color: var(--fg-primary);
+}
+
+/* ==========================================================================
+   Status pill
+   ========================================================================== */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.status-pill-active {
+  background: rgba(16, 185, 129, 0.1);
+  color: var(--success);
+}
+
+.status-pill-inactive {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--error);
+}
+
+/* ==========================================================================
+   Stat card
+   ========================================================================== */
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 18px;
+  transition: border-color 0.2s ease;
+}
+
+.stat-card:hover {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* ==========================================================================
+   Layout utilities
+   ========================================================================== */
+.section {
+  padding: 24px 0;
+}
+
+.max-w-1500 {
+  max-width: 1500px;
+}
+
+.mx-auto {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ==========================================================================
+   Typographic scale - one typeface, intentional roles
+   ========================================================================== */
+.display {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: clamp(24px, 4vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--fg-primary);
+}
+
+.heading-2 {
+  font-size: clamp(20px, 3vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--fg-primary);
+}
+
+.heading-3 {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--fg-primary);
+}
+
+.body {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--fg-muted);
+}
+
+.caption {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--fg-muted);
+}
+
+/* Remove ALL-CAPS eyebrow pattern - use caption instead */
+.eyebrow {
+  /* deprecated - use .caption for UPPERCASE text */
+}
+
+/* ==========================================================================
+   Page transitions - subtle, single orchestrated moment
+   ========================================================================== */
+.fade-in-up {
+  animation: fadeInUp 0.4s ease-out forwards;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Reduce motion */
+@media (prefers-reduced-motion: reduce) {
+  .fade-in-up,
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

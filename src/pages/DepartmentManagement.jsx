@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  Building2,
   Search,
   Plus,
   RefreshCw,
@@ -11,16 +12,17 @@ import {
   X,
   Check,
   AlertCircle,
-  LayoutGrid,
-  List,
-  Building2,
-  Building,
   ChevronDown,
+  List,
+  LayoutGridCircles,
+  LayoutGridCirclesIcon,
+  LayoutGrid,
 } from "lucide-react";
 
 import { authService } from "../services/authService";
-import departmentService from "../services/departmentService";
 import applicationService from "../services/applicationService";
+import departmentService from "../services/departmentService";
+import staffService from "../services/staffService";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import NoAccess from "../components/NoAccess";
@@ -56,19 +58,6 @@ function getList(response, key) {
   return [];
 }
 
-function getApplications(data) {
-  const user = getUser(data);
-  const list =
-    data?.applications ||
-    user?.applications ||
-    data?.data?.applications ||
-    [];
-
-  return Array.isArray(list)
-    ? list.filter((item) => item && item.is_active !== false)
-    : [];
-}
-
 export default function DepartmentManagement() {
   const navigate = useNavigate();
 
@@ -89,7 +78,7 @@ export default function DepartmentManagement() {
   const [view, setView] = useState("table");
 
   const [modal, setModal] = useState("");
-  const [editingDepartment, setEditingDepartment] = useState(null);
+  const [editingDept, setEditingDept] = useState(null);
   const [form, setForm] = useState(emptyForm);
 
   const [error, setError] = useState("");
@@ -112,27 +101,19 @@ export default function DepartmentManagement() {
       }
 
       setUser(currentUser);
-      setDashboards(getDashboards(profileResponse));
 
       const isSuperAdmin = canManageStaff(currentUser);
 
-      if (!isSuperAdmin) {
-        return;
-      }
-
-      const [departmentsResponse, applicationsResponse] = await Promise.all([
-        departmentService.getDepartments(),
-        applicationService.getAllApplications(),
-      ]);
-
-      const departmentList = getList(departmentsResponse, "departments");
+      const applicationsResponse = isSuperAdmin
+        ? await applicationService.getAllApplications()
+        : await applicationService.getMyApplications();
 
       const applications = Array.isArray(applicationsResponse)
         ? applicationsResponse
         : applicationsResponse?.applications ||
-          applicationsResponse?.data?.applications ||
-          applicationsResponse?.data?.data?.applications ||
-          (Array.isArray(applicationsResponse?.data) ? applicationsResponse.data : []);
+        applicationsResponse?.data?.applications ||
+        applicationsResponse?.data?.data?.applications ||
+        (Array.isArray(applicationsResponse?.data) ? applicationsResponse.data : []);
 
       const visibleApplications = applications
         .filter((app) => app && app.is_active !== false)
@@ -147,8 +128,27 @@ export default function DepartmentManagement() {
           description: app.description || "",
         }));
 
-      setDepartments(departmentList);
       setDashboards(visibleApplications);
+
+      if (!isSuperAdmin) {
+        return;
+      }
+
+      const [departmentsResponse, staffResponse] = await Promise.all([
+        departmentService.getDepartments(),
+        staffService.getStaff(),
+      ]);
+
+      const departmentList = getList(departmentsResponse, "departments");
+      const staffList = getList(staffResponse, "staff") || getList(staffResponse, "data");
+
+      const departmentsWithStats = departmentList.map((dept) => ({
+        ...dept,
+        staff_count: staffList.filter((s) => s.department_id === dept.id).length,
+        active_staff_count: staffList.filter((s) => s.department_id === dept.id && s.is_active).length,
+      }));
+
+      setDepartments(departmentsWithStats);
     } catch (err) {
       if (err?.status === 401) {
         navigate("/login", {
@@ -174,7 +174,7 @@ export default function DepartmentManagement() {
     return departments.filter((dept) => {
       const matchesSearch =
         !query ||
-        [dept.name, dept.slug].filter(Boolean).some((value) =>
+        [dept.name].filter(Boolean).some((value) =>
           String(value).toLowerCase().includes(query)
         );
 
@@ -187,18 +187,19 @@ export default function DepartmentManagement() {
     });
   }, [departments, search, statusFilter]);
 
-  const activeCount = departments.filter((dept) => dept.is_active).length;
+  const activeCount = departments.filter((d) => d.is_active).length;
   const inactiveCount = departments.length - activeCount;
+  const totalStaff = departments.reduce((sum, d) => sum + (d.staff_count || 0), 0);
 
   function openAddModal() {
-    setEditingDepartment(null);
+    setEditingDept(null);
     setForm(emptyForm);
     setError("");
     setModal("form");
   }
 
   function openEditModal(dept) {
-    setEditingDepartment(dept);
+    setEditingDept(dept);
     setForm({
       name: dept.name || "",
       slug: dept.slug || "",
@@ -225,13 +226,23 @@ export default function DepartmentManagement() {
       setError("");
 
       const payload = {
-        ...form,
         name: form.name.trim(),
         slug: form.slug.trim().toLowerCase(),
+        is_active: form.is_active,
       };
 
-      if (editingDepartment) {
-        await departmentService.updateDepartment(editingDepartment.id, payload);
+      if (!payload.name) {
+        setError("Department name is required.");
+        return;
+      }
+
+      if (!payload.slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(payload.slug)) {
+        setError("Enter a valid slug using lowercase letters, numbers and hyphens.");
+        return;
+      }
+
+      if (editingDept) {
+        await departmentService.updateDepartment(editingDept.id, payload);
         setSuccess("Department updated successfully.");
       } else {
         await departmentService.createDepartment(payload);
@@ -266,11 +277,17 @@ export default function DepartmentManagement() {
   }
 
   async function deleteDepartment(dept) {
-    const confirmed = window.confirm(
-      `Delete "${dept.name}"? This action cannot be undone.`
-    );
-
-    if (!confirmed) return;
+    if ((dept.staff_count || 0) > 0) {
+      const confirmed = window.confirm(
+        `This department has ${dept.staff_count} employee(s). Deleting it will also remove their department assignment. Continue?`
+      );
+      if (!confirmed) return;
+    } else {
+      const confirmed = window.confirm(
+        `Delete "${dept.name}"? This action cannot be undone.`
+      );
+      if (!confirmed) return;
+    }
 
     try {
       setError("");
@@ -301,10 +318,10 @@ export default function DepartmentManagement() {
 
   if (loading) {
     return (
-      <div className="h-screen bg-[#0b1020] flex items-center justify-center text-white">
+      <div className="h-screen bg-bg-page flex items-center justify-center text-primary">
         <div className="text-center">
-          <RefreshCw size={30} className="mx-auto animate-spin text-blue-500" />
-          <p className="mt-4 text-sm text-slate-400">
+          <RefreshCw size={30} className="mx-auto animate-spin text-brand" />
+          <p className="mt-4 text-sm text-muted">
             Loading department management...
           </p>
         </div>
@@ -316,7 +333,7 @@ export default function DepartmentManagement() {
   if (!canManageStaff(user)) return <NoAccess />;
 
   return (
-    <div className="h-screen overflow-hidden bg-[#0b1020] text-white flex">
+    <div className="h-screen overflow-hidden bg-bg-page text-primary flex">
       <Sidebar
         user={user}
         dashboards={dashboards}
@@ -336,7 +353,7 @@ export default function DepartmentManagement() {
         onOpenDepartments={() => navigate("/departments")}
       />
 
-      <main className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+      <main className={`flex-1 min-w-0 h-full flex flex-col overflow-hidden lg:transition-all lg:duration-300 ${collapsed ? 'lg:ml-[82px]' : 'lg:ml-[270px]'}`}>
         <Header
           user={user}
           activeDashboard={null}
@@ -349,18 +366,18 @@ export default function DepartmentManagement() {
         />
 
         <section className="flex-1 min-h-0 overflow-y-auto">
-          <div className="max-w-[1500px] mx-auto p-5 md:p-8 xl:p-10 space-y-7">
+          <div className="container py-5 md:py-8 lg:py-10 space-y-7">
 
             <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5">
               <div>
-                <p className="text-blue-400 text-xs font-semibold tracking-[2px] uppercase">
+                <p className="text-caption text-brand">
                   {user?.role === "super_admin" || user?.role === "superadmin" ? "Dil Se Trader / Administration" : "Administration"}
                 </p>
-                <h2 className="text-2xl md:text-3xl font-bold mt-3">
+                <h2 className="text-h2 font-bold mt-3">
                   Department Management
                 </h2>
-                <p className="text-sm text-slate-400 mt-2">
-                  Manage departments and control their status from one place.
+                <p className="text-sm text-muted mt-2">
+                  Organize employees into departments and manage structure.
                 </p>
               </div>
 
@@ -368,7 +385,7 @@ export default function DepartmentManagement() {
                 <button
                   onClick={() => loadData(true)}
                   disabled={refreshing}
-                  className="flex items-center gap-2 px-4 py-3 rounded-xl border border-white/10 bg-[#151c30] text-slate-300 hover:bg-white/[0.08] text-sm"
+                  className="btn btn-secondary btn-sm"
                 >
                   <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
                   Refresh
@@ -376,7 +393,7 @@ export default function DepartmentManagement() {
 
                 <button
                   onClick={openAddModal}
-                  className="flex items-center gap-2 px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold shadow-lg shadow-blue-950/30"
+                  className="btn btn-primary btn-sm"
                 >
                   <Plus size={18} />
                   Add Department
@@ -385,19 +402,21 @@ export default function DepartmentManagement() {
             </div>
 
             {error && (
-              <div className="flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
+              <div className="alert alert-danger">
                 <AlertCircle size={18} className="shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
             )}
 
             {success && (
-              <div className="flex items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-emerald-300">
-                <Check size={18} className="shrink-0 mt-0.5" />
-                <span>{success}</span>
+              <div className="alert alert-success flex items-start justify-between">
+                <div className="flex items-start gap-3">
+                  <Check size={18} className="shrink-0 mt-0.5" />
+                  <span>{success}</span>
+                </div>
                 <button
                   onClick={() => setSuccess("")}
-                  className="ml-auto text-emerald-300/70 hover:text-white"
+                  className="text-brand/70 hover:text-primary"
                   aria-label="Dismiss message"
                 >
                   <X size={16} />
@@ -405,81 +424,94 @@ export default function DepartmentManagement() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-              <StatCard
-                icon={Building2}
-                label="Total Departments"
-                value={departments.length}
-                detail="Departments in system"
-              />
-              <StatCard
-                icon={Power}
-                label="Active Departments"
-                value={activeCount}
-                detail="Available departments"
-                accent="text-emerald-400"
-              />
-              <StatCard
-                icon={AlertCircle}
-                label="Inactive Departments"
-                value={inactiveCount}
-                detail="Currently disabled"
-                accent="text-amber-400"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="stat-card">
+                <div className="stat-icon stat-icon-brand">
+                  <Building2 size={19} />
+                </div>
+                <div className="stat-content">
+                  <p className="stat-label">Total Departments</p>
+                  <p className="stat-value">{departments.length}</p>
+                  <p className="stat-detail">All departments</p>
+                </div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-icon stat-icon-success">
+                  <Check size={19} />
+                </div>
+                <div className="stat-content">
+                  <p className="stat-label">Active Departments</p>
+                  <p className="stat-value">{activeCount}</p>
+                  <p className="stat-detail">Currently enabled</p>
+                </div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-icon stat-icon-warning">
+                  <AlertCircle size={19} />
+                </div>
+                <div className="stat-content">
+                  <p className="stat-label">Inactive Departments</p>
+                  <p className="stat-value">{inactiveCount}</p>
+                  <p className="stat-detail">Currently disabled</p>
+                </div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-icon stat-icon-brand">
+                  <Users size={19} />
+                </div>
+                <div className="stat-content">
+                  <p className="stat-label">Total Employees</p>
+                  <p className="stat-value">{totalStaff}</p>
+                  <p className="stat-detail">Across all departments</p>
+                </div>
+              </div>
             </div>
 
-            <div className="rounded-2xl border border-white/[0.08] bg-[#151c30] overflow-hidden">
-              <div className="p-5 md:p-6 border-b border-white/[0.08]">
-                <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+            <div className="card card-bordered">
+              <div className="card-header">
+                <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 pb-4">
                   <div>
-                    <h3 className="font-semibold text-lg">All Departments</h3>
-                    <p className="text-xs text-slate-500 mt-1">
+                    <h3 className="card-title">All Departments</h3>
+                    <p className="text-caption text-muted mt-1">
                       {filteredDepartments.length} of {departments.length} departments
                     </p>
                   </div>
 
                   <div className="flex flex-col sm:flex-row gap-3">
-                    <div className="relative">
-                      <Search
-                        size={17}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
-                      />
+                    <div className="field field-with-icon w-full sm:w-64">
+                      <Search size={17} className="field-icon" />
                       <input
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
                         placeholder="Search departments..."
-                        className="w-full sm:w-64 rounded-xl bg-[#0b1020] border border-white/10 pl-10 pr-4 py-3 text-sm text-white outline-none focus:border-blue-500"
+                        className="field-input"
                       />
                     </div>
 
-                    <div className="relative">
+                    <div className="field w-full sm:w-40">
                       <select
                         value={statusFilter}
                         onChange={(event) => setStatusFilter(event.target.value)}
-                        className="appearance-none rounded-xl bg-[#0b1020] border border-white/10 pl-4 pr-12 py-3 text-sm text-slate-300 outline-none focus:border-blue-500 cursor-pointer"
+                        className="field-select"
                       >
                         <option value="all">All statuses</option>
                         <option value="active">Active</option>
                         <option value="inactive">Inactive</option>
                       </select>
-                      <ChevronDown
-                        size={16}
-                        className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
-                      />
                     </div>
 
-                    <div className="flex rounded-xl border border-white/10 bg-[#0b1020] p-1">
+                    <div className="btn-group" role="group" aria-label="View options">
                       <button
                         onClick={() => setView("table")}
                         title="Table view"
-                        className={`p-2 rounded-lg ${view === "table" ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white"}`}
+                        className={`btn btn-ghost btn-sm ${view === "table" ? "btn-primary" : ""}`}
                       >
                         <List size={18} />
                       </button>
                       <button
                         onClick={() => setView("grid")}
                         title="Grid view"
-                        className={`p-2 rounded-lg ${view === "grid" ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white"}`}
+                        className={`btn btn-ghost btn-sm ${view === "grid" ? "btn-primary" : ""}`}
                       >
                         <LayoutGrid size={18} />
                       </button>
@@ -489,47 +521,79 @@ export default function DepartmentManagement() {
               </div>
 
               {refreshing && (
-                <div className="px-6 py-2 text-xs text-blue-400">
+                <div className="px-6 py-2 text-xs text-brand">
                   Updating department data...
                 </div>
               )}
 
               {filteredDepartments.length === 0 ? (
-                <div className="p-12 text-center">
-                  <Users size={36} className="mx-auto text-slate-600" />
-                  <h3 className="font-semibold mt-4">No departments found</h3>
-                  <p className="text-sm text-slate-500 mt-2">
+                <div className="card-body empty-state">
+                  <Building2 size={36} className="empty-state-icon" />
+                  <h3 className="empty-state-title">No departments found</h3>
+                  <p className="empty-state-description">
                     Try another search or add a new department.
                   </p>
                 </div>
               ) : view === "table" ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[700px] text-left text-sm">
-                    <thead className="bg-[#1c253b] text-[10px] uppercase tracking-wider text-slate-500">
+                <div className="table-wrapper">
+                  <table className="table">
+                    <thead>
                       <tr>
-                        <th className="px-6 py-4">Department</th>
-                        <th className="px-5 py-4">Slug</th>
-                        <th className="px-5 py-4">Status</th>
-                        <th className="px-6 py-4 text-right">Actions</th>
+                        <th>Department</th>
+                        <th>Employees</th>
+                        <th>Status</th>
+                        <th className="text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
+                    <tbody>
                       {filteredDepartments.map((dept) => (
-                        <tr key={dept.id} className="hover:bg-white/[0.025]">
-                          <td className="px-6 py-4">
-                            <p className="font-semibold text-white">{dept.name}</p>
+                        <tr key={dept.id}>
+                          <td>
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl bg-brand-muted text-brand flex items-center justify-center">
+                                <Building2 size={19} />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-semibold text-primary">{dept.name}</p>
+                                <p className="text-caption text-muted mt-1">ID: {dept.id}</p>
+                              </div>
+                            </div>
                           </td>
-                          <td className="px-5 py-4 text-slate-300">{dept.slug}</td>
-                          <td className="px-5 py-4">
-                            <StatusPill active={dept.is_active} />
+                          <td className="text-secondary">
+                            <div className="flex items-center gap-1">
+                              <Users size={14} />
+                              <span>{dept.staff_count || 0} employees</span>
+                            </div>
                           </td>
-                          <td className="px-6 py-4">
-                            <ActionButtons
-                              dept={dept}
-                              onEdit={openEditModal}
-                              onToggle={toggleStatus}
-                              onDelete={deleteDepartment}
-                            />
+                          <td>
+                            <span className={`badge ${dept.is_active ? "badge-success" : "badge-neutral"}`}>
+                              {dept.is_active ? "Active" : "Inactive"}
+                            </span>
+                          </td>
+                          <td className="text-right">
+                            <div className="flex flex-wrap justify-end gap-2">
+                              <button
+                                onClick={() => openEditModal(dept)}
+                                title="Edit department"
+                                className="btn btn-ghost btn-sm"
+                              >
+                                <Pencil size={16} />
+                              </button>
+                              <button
+                                onClick={() => toggleStatus(dept)}
+                                title={dept.is_active ? "Disable department" : "Enable department"}
+                                className="btn btn-ghost btn-sm"
+                              >
+                                <Power size={16} />
+                              </button>
+                              <button
+                                onClick={() => deleteDepartment(dept)}
+                                title="Delete department"
+                                className="btn btn-ghost btn-sm btn-danger"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -537,28 +601,58 @@ export default function DepartmentManagement() {
                   </table>
                 </div>
               ) : (
-                <div className="p-5 md:p-6 grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5 md:gap-6 p-5 md:p-6">
                   {filteredDepartments.map((dept) => (
                     <article
                       key={dept.id}
-                      className="rounded-2xl border border-white/[0.08] bg-[#1c253b] p-5 hover:border-blue-500/40 transition"
+                      className="card card-bordered card-interactive card-padded"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
-                          <Users size={23} />
+                        <div className="w-12 h-12 rounded-xl bg-brand-muted text-brand flex items-center justify-center">
+                          <Building2 size={23} />
                         </div>
-                        <StatusPill active={dept.is_active} />
+                        <span className={`badge ${dept.is_active ? "badge-success" : "badge-neutral"}`}>
+                          {dept.is_active ? "Active" : "Inactive"}
+                        </span>
                       </div>
 
                       <h3 className="font-semibold text-lg mt-5">{dept.name}</h3>
-                      <p className="text-xs text-slate-500 mt-1">{dept.slug}</p>
+                      <p className="text-caption text-muted mt-1">ID: {dept.id}</p>
 
-                      <ActionButtons
-                        dept={dept}
-                        onEdit={openEditModal}
-                        onToggle={toggleStatus}
-                        onDelete={deleteDepartment}
-                      />
+                      <div className="mt-3 space-y-2 text-sm text-secondary">
+                        <div className="flex items-center gap-2">
+                          <Users size={14} />
+                          <span>{dept.staff_count || 0} employees</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Check size={14} />
+                          <span>{dept.active_staff_count || 0} active</span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap justify-end gap-2 mt-4 pt-4 border-t border-border-subtle">
+                        <button
+                          onClick={() => openEditModal(dept)}
+                          title="Edit department"
+                          className="btn btn-ghost btn-sm"
+                        >
+                          <Pencil size={16} />
+                        </button>
+                        <button
+                          onClick={() => toggleStatus(dept)}
+                          title={dept.is_active ? "Disable department" : "Enable department"}
+                          className="btn btn-ghost btn-sm"
+                        >
+                          <Power size={16} />
+                        </button>
+                        <button
+                          onClick={() => deleteDepartment(dept)}
+                          title="Delete department"
+                          className="btn btn-ghost btn-sm btn-danger"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </article>
                   ))}
                 </div>
@@ -569,176 +663,84 @@ export default function DepartmentManagement() {
       </main>
 
       {modal === "form" && (
-        <Modal
-          title={editingDepartment ? "Edit Department" : "Add Department"}
-          onClose={() => !saving && setModal("")}
+        <div
+          className="modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setModal("");
+          }}
         >
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <Field label="Department Name">
-              <input
-                required
-                name="name"
-                value={form.name}
-                onChange={updateField}
-                placeholder="e.g. Human Resources"
-                className="modal-input"
-              />
-            </Field>
-
-            <Field label="Slug">
-              <input
-                required
-                name="slug"
-                value={form.slug}
-                onChange={updateField}
-                placeholder="e.g. human-resources"
-                pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                className="modal-input"
-              />
-            </Field>
-
-            <label className="flex items-center gap-3 text-sm text-slate-300">
-              <input
-                type="checkbox"
-                name="is_active"
-                checked={form.is_active}
-                onChange={updateField}
-                className="accent-blue-500 w-4 h-4"
-              />
-              Department is active
-            </label>
-
-            <div className="flex justify-end gap-3 pt-3">
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <div className="modal-header">
+              <h3 id="modal-title" className="modal-title">
+                {editingDept ? "Edit Department" : "Add Department"}
+              </h3>
               <button
-                type="button"
-                disabled={saving}
-                onClick={() => setModal("")}
-                className="px-5 py-3 rounded-xl border border-white/10 text-sm text-slate-300 hover:bg-white/[0.06]"
+                onClick={() => !saving && setModal("")}
+                className="modal-close"
+                aria-label="Close modal"
               >
-                Cancel
+                <X size={19} />
               </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold disabled:opacity-50"
-              >
-                {saving ? "Saving..." : editingDepartment ? "Save Changes" : "Create Department"}
-              </button>
-            </div>          </form>
-        </Modal>
+            </div>
+            <div className="modal-body">
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="field">
+                  <label className="field-label">Department Name</label>
+                  <input
+                    required
+                    name="name"
+                    value={form.name}
+                    onChange={updateField}
+                    placeholder="e.g. Engineering, Sales, Marketing"
+                    className="field-input"
+                  />
+                </div>
+
+                <div className="field">
+                  <label className="field-label">Slug</label>
+                  <input
+                    required
+                    name="slug"
+                    value={form.slug}
+                    onChange={updateField}
+                    placeholder="e.g. engineering, sales, marketing"
+                    className="field-input"
+                  />
+                </div>
+
+                <label className="field field-checkbox">
+                  <input
+                    type="checkbox"
+                    name="is_active"
+                    checked={form.is_active}
+                    onChange={updateField}
+                    className="field-checkbox-input"
+                  />
+                  <span className="field-checkbox-label">Department is active</span>
+                </label>
+
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setModal("")}
+                    className="btn btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="btn btn-primary"
+                  >
+                    {saving ? "Saving..." : editingDept ? "Save Changes" : "Create Department"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
       )}
-
-      <style>{`
-        .modal-input {
-          width: 100%;
-          border: 1px solid rgba(255,255,255,.12);
-          background: #0b1020;
-          color: white;
-          border-radius: 12px;
-          padding: 11px 13px;
-          font-size: 14px;
-          outline: none;
-        }
-        .modal-input:focus {
-          border-color: #3b82f6;
-        }
-        .modal-input::placeholder {
-          color: #64748b;
-        }
-        .modal-input option {
-          background: #151c30;
-          color: white;
-        }
-      `}</style>
-    </div>
-  );
-}
-
-function StatCard({ icon: Icon, label, value, detail, accent = "text-blue-400" }) {
-  return (
-    <div className="rounded-2xl border border-white/[0.08] bg-[#151c30] p-5">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-400">{label}</p>
-        <div className={`w-10 h-10 rounded-xl bg-white/[0.05] flex items-center justify-center ${accent}`}>
-          <Icon size={19} />
-        </div>
-      </div>
-      <p className="text-3xl font-bold mt-4">{value}</p>
-      <p className="text-xs text-slate-500 mt-1">{detail}</p>
-    </div>
-  );
-}
-
-function StatusPill({ active }) {
-  return (
-    <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold ${active
-      ? "bg-emerald-500/10 text-emerald-400"
-      : "bg-slate-500/10 text-slate-400"
-      }`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${active ? "bg-emerald-400" : "bg-slate-500"}`} />
-      {active ? "Active" : "Inactive"}
-    </span>
-  );
-}
-
-function ActionButtons({ dept, onEdit, onToggle, onDelete }) {
-  return (
-    <div className="flex flex-wrap justify-end gap-2 mt-3">
-      <button
-        onClick={() => onEdit(dept)}
-        title="Edit department"
-        className="p-2 rounded-lg border border-white/10 text-slate-400 hover:text-blue-400 hover:border-blue-500/40"
-      >
-        <Pencil size={16} />
-      </button>
-      <button
-        onClick={() => onToggle(dept)}
-        title={dept.is_active ? "Disable department" : "Enable department"}
-        className="p-2 rounded-lg border border-white/10 text-slate-400 hover:text-amber-400 hover:border-amber-500/40"
-      >
-        <Power size={16} />
-      </button>
-      <button
-        onClick={() => onDelete(dept)}
-        title="Delete department"
-        className="p-2 rounded-lg border border-white/10 text-slate-400 hover:text-red-400 hover:border-red-500/40"
-      >
-        <Trash2 size={16} />
-      </button>
-    </div>
-  );
-}
-
-function Field({ label, children }) {
-  return (
-    <label className="block space-y-2">
-      <span className="text-xs font-semibold text-slate-400">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function Modal({ title, children, onClose }) {
-  return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 bg-[#151c30] p-5 md:p-7 shadow-2xl">
-        <div className="flex items-center justify-between gap-4 mb-6">
-          <h3 className="text-lg font-bold text-white">{title}</h3>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06]"
-            aria-label="Close modal"
-          >
-            <X size={19} />
-          </button>
-        </div>
-        {children}
-      </div>
     </div>
   );
 }

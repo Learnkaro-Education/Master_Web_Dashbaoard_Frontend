@@ -36,18 +36,18 @@ function AdminAccessRoute() {
 }
 
 
-function PlaceholderPage({ title }) {
-  return (
-    <div className="min-h-screen bg-[#0b1020] text-white flex items-center justify-center p-6">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold">{title}</h1>
-        <p className="text-slate-400 mt-2">
-          This section will be available soon.
-        </p>
-      </div>
-    </div>
-  );
-}
+// function PlaceholderPage({ title }) {
+//   return (
+//     <div className="min-h-screen bg-[#0b1020] text-white flex items-center justify-center p-6">
+//       <div className="text-center">
+//         <h1 className="text-2xl font-bold">{title}</h1>
+//         <p className="text-slate-400 mt-2">
+//           This section will be available soon.
+//         </p>
+//       </div>
+//     </div>
+//   );
+// }
 
 export default function App() {
   return (
@@ -64,9 +64,9 @@ export default function App() {
           <Route path="/staff" element={<StaffManagement />} />
           <Route path="/departments" element={<DepartmentManagement />} />
 
-          <Route path="/no-access" element={<NoAccess />} />
+          {/* <Route path="/no-access" element={<NoAccess />} /> */}
 
-          <Route
+          {/* <Route
             path="/admin"
             element={<PlaceholderPage title="Admin Panel" />}
           />
@@ -79,7 +79,7 @@ export default function App() {
           <Route
             path="/my-devices"
             element={<PlaceholderPage title="My Devices" />}
-          />
+          /> */}
         </Route>
 
         <Route path="/" element={<Navigate to="/dashboard" replace />} />

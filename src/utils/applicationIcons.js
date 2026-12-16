@@ -11,6 +11,7 @@ import {
     Earth,
     Globe,
     Home,
+    BookOpenCheck,
 } from "lucide-react";
 
 // One shared icon map for Sidebar and Dashboard.
@@ -36,6 +37,7 @@ const applicationIconMap = {
     earth: Earth,
     globe: Globe,
     home: Home,
+    "book-open-check": BookOpenCheck,
 };
 
 export function getApplicationIcon(application) {

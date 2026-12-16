@@ -60,8 +60,6 @@ function getLoginError(error) {
 }
 
 function getDestination(data, requestedPath) {
-  // If the API explicitly returns dashboard assignments,
-  // use the first assigned dashboard.
   const dashboards =
     data?.dashboards ??
     data?.admin?.dashboards ??
@@ -97,7 +95,6 @@ function getDestination(data, requestedPath) {
     return { path: requestedPath };
   }
 
-  // Default Master Admin landing page.
   return { path: "/dashboard" };
 }
 
@@ -267,18 +264,16 @@ export default function Login() {
   // No assigned dashboard
   if (noDashboards) {
     return (
-      <div className="min-h-screen bg-[#f3f6fc] flex items-center justify-center p-5">
-        <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-9 text-center">
-          <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto">
+      <div className="min-h-screen flex items-center justify-center p-5">
+        <div className="w-full max-w-md card card-padded text-center">
+          <div className="w-16 h-16 mx-auto rounded-2xl stat-icon-brand flex items-center justify-center">
             <ShieldCheck size={32} />
           </div>
 
-          <h1 className="text-2xl font-bold text-gray-900 mt-6">
-            Dil Se Trader
-          </h1>
+          <h1 className="text-h2 mt-6">No Access Assigned</h1>
 
-          <p className="text-gray-600 mt-4 leading-7">
-            No dashboards assigned yet. Please contact your admin.
+          <p className="text-secondary mt-4 leading-7">
+            No dashboards assigned yet. Please contact your administrator.
           </p>
 
           <button
@@ -289,7 +284,7 @@ export default function Login() {
                 navigate("/login", { replace: true });
               }
             }}
-            className="mt-7 w-full bg-blue-600 text-white rounded-xl py-3 font-semibold"
+            className="btn btn-primary btn-full mt-7"
           >
             Return to Login
           </button>
@@ -299,54 +294,47 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f3f6fc] flex items-center justify-center p-4 md:p-8">
+    <div className="min-h-screen flex items-center justify-center p-4 md:p-8">
 
-      <div className="w-full max-w-6xl min-h-[650px] bg-white rounded-3xl shadow-2xl overflow-hidden grid md:grid-cols-2">
+      <div className="w-full max-w-6xl min-h-[650px] card overflow-hidden grid md:grid-cols-2">
 
         {/* LEFT BRAND PANEL */}
-        <section className="relative bg-[#101b36] text-white p-8 md:p-12 flex flex-col justify-between overflow-hidden">
-
-          <div className="absolute w-80 h-80 bg-blue-600/20 rounded-full blur-3xl -top-28 -right-24" />
-          <div className="absolute w-72 h-72 bg-indigo-500/10 rounded-full blur-3xl bottom-0 -left-24" />
+        <section className="relative bg-[var(--color-bg-elevated)] border-r border-[var(--color-border-subtle)] p-8 md:p-12 flex flex-col justify-between overflow-hidden">
 
           <div className="relative z-10">
 
             {/* COMPANY BRANDING */}
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center shadow-lg">
-                <ShieldCheck size={27} />
+              <div className="w-12 h-12 stat-icon-brand rounded-full flex items-center justify-center">
+                <img src="/dilsetrader_logo.jpg" alt="Dil Se Trader Logo" className="rounded-full border border-[var(--color-border)]                                                                " />
               </div>
 
               <div>
-                <h2 className="font-bold text-xl tracking-tight">
-                  Dil Se Trader
-                </h2>
-                <p className="text-blue-200 text-[10px] tracking-[2px] uppercase mt-1">
-                  Master Administration
-                </p>
+                <h2 className="text-h4 tracking-tight font-bold italic">Dil Se Trader</h2>
+                <p className="text-caption text-brand mt-1">Master Administration</p>
               </div>
             </div>
 
             <div className="mt-20">
-              <p className="text-blue-300 font-semibold text-xs uppercase tracking-[3px]">
+              <p className="text-caption text-brand">
                 {step === "mobile"
                   ? "Centralized Management"
                   : "Secure Authentication"}
               </p>
 
-              <h1 className="text-4xl md:text-5xl font-bold leading-tight mt-5">
+              <h1 className="text-display mt-5">
                 {step === "mobile"
                   ? "One Platform."
                   : "Secure Access."}
 
-                <span className="block text-blue-400 mt-2">
+                <span className="block text-brand mt-2">
                   {step === "mobile"
                     ? "Complete Control."
                     : "Verified Identity."}
                 </span>
               </h1>
 
-              <p className="text-gray-300 mt-6 leading-7 text-sm md:text-base max-w-md">
+              <p className="text-secondary mt-6 leading-7 text-sm md:text-base max-w-md">
                 {step === "mobile"
                   ? "Access your business applications and manage your organization's operations from one centralized workspace."
                   : "Verify your registered mobile number to securely access the Dil Se Trader management platform."}
@@ -355,27 +343,7 @@ export default function Login() {
           </div>
 
           <div className="relative z-10">
-            <div className="grid grid-cols-3 gap-3">
-              {[
-                ["01", "Centralized"],
-                ["02", "Connected"],
-                ["03", "Secure"],
-              ].map(([number, label]) => (
-                <div
-                  key={number}
-                  className="border border-white/10 bg-white/5 rounded-xl p-3"
-                >
-                  <p className="text-blue-400 text-xs font-bold">
-                    {number}
-                  </p>
-                  <p className="text-xs mt-2 text-gray-200">
-                    {label}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <p className="text-gray-500 text-xs mt-8">
+            <p className="text-muted text-xs">
               © {new Date().getFullYear()} Dil Se Trader. All rights reserved.
             </p>
           </div>
@@ -387,63 +355,55 @@ export default function Login() {
           {step === "mobile" ? (
             <>
               <div className="mb-9">
-                <div className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 px-3 py-2 rounded-full text-xs font-semibold">
-                  <LockKeyhole size={15} />
-                  SECURE LOGIN
-                </div>
+                <h2 className="text-h1">Welcome back</h2>
 
-                <h2 className="text-3xl font-bold text-gray-900 mt-6">
-                  Welcome back
-                </h2>
-
-                <p className="text-gray-500 mt-3 text-sm leading-6">
+                <p className="text-secondary mt-3 text-sm leading-6">
                   Enter your registered mobile number to receive a one-time password.
                 </p>
               </div>
 
               <form onSubmit={handleMobileSubmit}>
-                <label className="block text-sm font-semibold text-gray-700 mb-3">
-                  Mobile Number
-                </label>
+                <div className="field">
+                  <label className="field-label required">Mobile Number</label>
 
-                <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-100">
-                  <div className="px-4 py-4 bg-gray-50 border-r border-gray-200 font-semibold text-gray-700 text-sm">
-                    +91
+                  <div className="flex items-center border border-[var(--color-border-default)] rounded-lg overflow-hidden focus-within:border-brand focus-within:ring-4 focus-within:ring-[var(--color-brand-muted)] bg-[var(--color-bg-input)]">
+                    <div className="px-4 py-3 border-r border-[var(--color-border-default)] font-semibold text-secondary text-sm">
+                      +91
+                    </div>
+
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      value={mobile}
+                      onChange={(event) => {
+                        setMobile(
+                          event.target.value
+                            .replace(/\D/g, "")
+                            .slice(0, 10)
+                        );
+                        setError("");
+                      }}
+                      placeholder="Enter 10-digit number"
+                      maxLength={10}
+                      className="w-full px-4 py-3 outline-none text-primary bg-transparent"
+                      required
+                    />
                   </div>
 
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    autoComplete="tel-national"
-                    value={mobile}
-                    onChange={(event) => {
-                      setMobile(
-                        event.target.value
-                          .replace(/\D/g, "")
-                          .slice(0, 10)
-                      );
-                      setError("");
-                    }}
-                    placeholder="Enter 10-digit number"
-                    maxLength={10}
-                    className="w-full px-4 py-4 outline-none text-gray-900"
-                    required
-                  />
+                  <p className="field-hint">Enter your 10-digit Indian mobile number.</p>
                 </div>
 
-                <p className="text-xs text-gray-400 mt-2">
-                  Enter your 10-digit Indian mobile number.
-                </p>
-
                 {error && (
-                  <div role="alert" className="mt-4 flex gap-2 text-red-600 text-sm bg-red-50 p-3 rounded-xl">
+                  <div role="alert" className="mt-4 flex gap-2 text-sm badge badge-danger bg-[var(--color-danger-muted)] border-[var(--color-danger-muted)] p-3">
                     <AlertCircle size={18} className="shrink-0" />
                     {error}
                   </div>
                 )}
 
                 {success && (
-                  <div role="status" className="mt-4 text-green-700 text-sm bg-green-50 p-3 rounded-xl">
+                  <div role="status" className="mt-4 flex gap-2 text-sm badge badge-success bg-[var(--color-success-muted)] border-[var(--color-success-muted)] p-3">
+                    <CheckCircle2 size={18} className="shrink-0" />
                     {success}
                   </div>
                 )}
@@ -451,7 +411,7 @@ export default function Login() {
                 <button
                   type="submit"
                   disabled={!validMobile || loading}
-                  className="w-full mt-7 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-semibold py-4 rounded-xl transition flex items-center justify-center gap-2"
+                  className="btn btn-primary btn-full btn-lg mt-7"
                 >
                   {loading ? (
                     <>
@@ -470,29 +430,22 @@ export default function Login() {
           ) : (
             <>
               <div className="mb-8">
-                <div className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 px-3 py-2 rounded-full text-xs font-semibold">
-                  <ShieldCheck size={15} />
-                  OTP VERIFICATION
-                </div>
+                <h2 className="text-h1">Verify your identity</h2>
 
-                <h2 className="text-3xl font-bold text-gray-900 mt-6">
-                  Verify your identity
-                </h2>
-
-                <p className="text-gray-500 mt-3 text-sm leading-6">
+                <p className="text-secondary mt-3 text-sm leading-6">
                   Enter the six-digit verification code sent to:
                 </p>
 
                 <div className="mt-4 flex items-center gap-2">
-                  <Smartphone size={17} className="text-blue-600" />
-                  <span className="font-semibold text-gray-800">
+                  <Smartphone size={17} className="text-brand" />
+                  <span className="font-semibold text-primary">
                     +91 {mobile}
                   </span>
 
                   <button
                     type="button"
                     onClick={changeNumber}
-                    className="ml-2 text-blue-600 text-xs font-semibold hover:underline"
+                    className="ml-2 text-brand text-xs font-semibold hover:underline"
                   >
                     Change number
                   </button>
@@ -503,57 +456,56 @@ export default function Login() {
                 event.preventDefault();
                 verifyOTP(otp);
               }}>
-                <label className="block text-sm font-semibold text-gray-700 mb-4">
-                  Enter 6-digit OTP
-                </label>
+                <div className="field">
+                  <label className="field-label required">Enter 6-digit OTP</label>
 
-                {/* Six visual boxes + one real autofill input */}
-                <div
-                  className="relative grid grid-cols-6 gap-2"
-                  onClick={() => otpRef.current?.focus()}
-                >
-                  {Array.from({ length: 6 }).map((_, index) => (
-                    <div
-                      key={index}
-                      className={`h-14 md:h-16 rounded-xl border flex items-center justify-center text-2xl font-bold text-gray-900 transition ${otp.length === index
-                          ? "border-blue-500 ring-2 ring-blue-100"
-                          : otp[index]
-                            ? "border-blue-300 bg-blue-50"
-                            : "border-gray-200 bg-gray-50"
+                  {/* Six visual boxes + one real autofill input */}
+                  <div
+                    className="relative grid grid-cols-6 gap-2"
+                    onClick={() => otpRef.current?.focus()}
+                  >
+                    {Array.from({ length: 6 }).map((_, index) => (
+                      <div
+                        key={index}
+                        className={`h-14 md:h-16 rounded-xl border flex items-center justify-center text-2xl font-bold text-primary transition ${
+                          otp.length === index
+                            ? "border-brand ring-2 ring-[var(--color-brand-muted)]"
+                            : otp[index]
+                              ? "border-brand/30 bg-[var(--color-brand-muted)]"
+                              : "border-[var(--color-border-default)] bg-[var(--color-bg-input)]"
                         }`}
-                    >
-                      {otp[index] || ""}
-                    </div>
-                  ))}
+                      >
+                        {otp[index] || ""}
+                      </div>
+                    ))}
 
-                  <input
-                    ref={otpRef}
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    pattern="[0-9]*"
-                    maxLength={6}
-                    value={otp}
-                    onChange={handleOTPChange}
-                    aria-label="Six-digit OTP"
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-text"
-                    disabled={loading}
-                  />
+                    <input
+                      ref={otpRef}
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]*"
+                      maxLength={6}
+                      value={otp}
+                      onChange={handleOTPChange}
+                      aria-label="Six-digit OTP"
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-text"
+                      disabled={loading}
+                    />
+                  </div>
+
+                  <p className="field-hint">You can paste the complete OTP or autofill it.</p>
                 </div>
 
-                <p className="text-xs text-gray-400 mt-3">
-                  You can paste the complete OTP or autofill it.
-                </p>
-
                 {error && (
-                  <div role="alert" className="mt-4 flex gap-2 text-red-600 text-sm bg-red-50 p-3 rounded-xl">
+                  <div role="alert" className="mt-4 flex gap-2 text-sm badge badge-danger bg-[var(--color-danger-muted)] border-[var(--color-danger-muted)] p-3">
                     <AlertCircle size={18} className="shrink-0" />
                     <span>{error}</span>
                   </div>
                 )}
 
                 {success && (
-                  <div role="status" className="mt-4 flex gap-2 text-green-700 text-sm bg-green-50 p-3 rounded-xl">
+                  <div role="status" className="mt-4 flex gap-2 text-sm badge badge-success bg-[var(--color-success-muted)] border-[var(--color-success-muted)] p-3">
                     <CheckCircle2 size={18} className="shrink-0" />
                     {success}
                   </div>
@@ -562,7 +514,7 @@ export default function Login() {
                 <button
                   type="submit"
                   disabled={loading || otp.length !== 6}
-                  className="w-full mt-7 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white font-semibold py-4 rounded-xl transition flex items-center justify-center gap-2"
+                  className="btn btn-primary btn-full btn-lg mt-7"
                 >
                   {loading ? (
                     <>
@@ -581,9 +533,9 @@ export default function Login() {
               {/* RESEND AND VOICE OPTIONS */}
               <div className="mt-6 space-y-4 text-center">
                 {countdown > 0 ? (
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-secondary">
                     Resend OTP in{" "}
-                    <span className="font-bold text-blue-600">
+                    <span className="font-bold text-brand">
                       {String(Math.floor(countdown / 60)).padStart(2, "0")}:
                       {String(countdown % 60).padStart(2, "0")}
                     </span>
@@ -594,35 +546,28 @@ export default function Login() {
                       type="button"
                       onClick={() => sendOTP("sms", true)}
                       disabled={loading}
-                      className="text-blue-600 text-sm font-semibold hover:underline disabled:opacity-50 flex items-center justify-center gap-2"
+                      className="btn btn-ghost text-sm"
                     >
                       <RefreshCw size={15} />
                       Resend OTP
                     </button>
 
-                    {/* <button
+                    {/* Voice OTP option commented out
+                    <button
                       type="button"
                       onClick={() => sendOTP("voice", true)}
                       disabled={loading}
-                      className="text-blue-600 text-sm font-semibold hover:underline disabled:opacity-50 flex items-center justify-center gap-2"
+                      className="btn btn-ghost text-sm"
                     >
                       <PhoneCall size={15} />
                       Get OTP by Call
-                    </button> */}
+                    </button>
+                    */}
                   </div>
                 )}
 
-                {/* <button
-                  type="button"
-                  onClick={changeNumber}
-                  className="text-gray-500 text-xs hover:text-blue-600"
-                >
-                  <ArrowLeft size={13} className="inline mr-1" />
-                  Use a different mobile number
-                </button> */}
-
                 {deliveryChannel === "voice" && (
-                  <p className="text-xs text-gray-400">
+                  <p className="text-xs text-muted">
                     Check your phone for the automated OTP call.
                   </p>
                 )}
@@ -631,15 +576,13 @@ export default function Login() {
           )}
 
           {/* FOOTER */}
-          <div className="mt-9 pt-6 border-t border-gray-100">
-            <div className="flex items-center justify-center gap-2 text-gray-400">
+          <div className="mt-9 pt-6 border-t border-[var(--color-border-subtle)]">
+            <div className="flex items-center justify-center gap-2 text-muted">
               <ShieldCheck size={15} />
-              <span className="text-xs">
-                Secure authentication
-              </span>
+              <span className="text-xs">Secure authentication</span>
             </div>
 
-            <p className="text-center text-xs text-gray-400 mt-3">
+            <p className="text-center text-xs text-muted mt-3">
               Dil Se Trader · Authorized access only
             </p>
           </div>

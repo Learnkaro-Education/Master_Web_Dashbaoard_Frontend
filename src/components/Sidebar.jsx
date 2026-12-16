@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, TrendingUp, Settings, Wallet, Megaphone, Headset, MoreHorizontal, LogOut, ShieldCheck, ChevronRight, ExternalLink, AppWindow, Bitcoin, Activity, Menu, X, PanelLeftClose, PanelLeftOpen, ChartCandlestick, Building2, UserCheck, } from "lucide-react";
+import { LayoutDashboard, Users, TrendingUp, Settings, Wallet, Megaphone, Headset, MoreHorizontal, LogOut, ShieldCheck, ChevronRight, ExternalLink, AppWindow, Bitcoin, Activity, Menu, X, PanelLeftClose, PanelLeftOpen, ChartCandlestick, Building2, UserCheck } from "lucide-react";
 import { canManageStaff, canOpenDashboard } from "../utils/permissions";
 import { getApplicationIcon } from "../utils/applicationIcons";
 
@@ -44,7 +44,7 @@ export default function Sidebar({
   onOpenDepartments,
 }) {
   const groupedDashboards = dashboards.reduce((groups, dashboard) => {
-    const department = dashboard.department || "Other";
+    const department = dashboard.department || "Web Apps";
 
     if (!groups[department]) {
       groups[department] = [];
@@ -79,12 +79,17 @@ export default function Sidebar({
           onSelectDashboard(dashboard);
           onCloseMobile();
         }}
-        className={`w-full flex justify-center items-center gap-3 px-3 py-3 rounded-xl text-sm transition ${selected
-          ? "bg-blue-600 text-white shadow-lg shadow-blue-950/30 "
-          : "text-slate-400 hover:text-white hover:bg-white/[0.06] border border-transparent transition border-white/[0.08]"
-          }`}
+        className={`
+          w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 active:scale-95
+          ${selected
+            ? "bg-brand text-text-inverse shadow-brand"
+            : "text-secondary hover:text-primary hover:bg-bg-card-hover border border-transparent"
+          }
+          ${collapsed ? "justify-center" : "justify-start"}
+        `}
+        style={{ "--color-inverse": "var(--color-text-text-inverse)" }}
       >
-        <Icon size={19} className="shrink-0" />
+        <Icon size={18} className="shrink-0" style={{ color: "currentColor" }} />
 
         {!collapsed && (
           <>
@@ -94,12 +99,13 @@ export default function Sidebar({
 
             {isExternal && (
               <ExternalLink
-                size={13}
-                className={selected ? "text-blue-100" : "text-slate-500"}
+                size={12}
+                className={selected ? "text-brand" : "text-muted"}
+                style={{ color: "currentColor" }}
               />
             )}
 
-            {selected && <ChevronRight size={15} />}
+            {selected && <ChevronRight size={14} style={{ color: "currentColor" }} />}
           </>
         )}
       </button>
@@ -112,27 +118,27 @@ export default function Sidebar({
         <button
           aria-label="Close sidebar"
           onClick={onCloseMobile}
-          className="fixed inset-0 z-40 bg-black/60 lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm lg:hidden"
         />
       )}
 
       <aside
         className={`
           fixed lg:relative inset-y-0 left-0 z-50
-          flex flex-col shrink-0
-          bg-[#101629] border-r border-white/[0.08]
+          flex flex-col shrink-0 overflow-hidden
+          bg-bg-elevated border-r border-border-subtle
           transition-all duration-300
-          ${collapsed ? "lg:w-[82px]" : "lg:w-[270px]"}
           w-[270px]
+          ${collapsed ? "lg:w-[82px]" : "lg:w-[270px]"}
           ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
         `}
       >
         {/* BRAND */}
-        <div className="h-[82px] px-5 flex items-center justify-between border-b border-white/[0.08]">
+        <div className="h-[82px] px-5 flex items-center justify-between border-b border-border-subtle">
           <div className="flex items-center gap-3 min-w-0">
-            <a href="/" className="w-12 h-12 shrink-0 rounded-full overflow-hidden flex items-center justify-center bg-blake-500/15 border-2 border-white text-blue-400 font-bold hover:border-blue-500 transition scale-100 hover:scale-90">
+            <a href="/" className="w-10 h-10 shrink-0 rounded-full overflow-hidden flex items-center justify-center bg-brand-muted border-2 border-brand text-brand font-bold hover:border-brand-strong hover:scale-95 transition-transform duration-150">
               <img
-                src="/dilsetrader_img.png"
+                src="/dilsetrader_logo.jpg"
                 alt="Dil Se Trader Logo"
                 className="w-full h-full object-contain"
                 onError={(e) => {
@@ -143,11 +149,11 @@ export default function Sidebar({
 
             {!collapsed && (
               <div className="min-w-0">
-                <h2 className="font-bold text-lg truncate">
-                  Dil Se Trader
-                </h2>
-                <p className="text-xs text-slate-500 tracking-wider mt-0">
-                  MASTER ADMIN
+                <a href="/" className="font-semibold! italic text-md truncate text-primary">
+                  <b>Dil Se Trader</b>
+                </a>
+                <p className="text-caption text-muted mt-0.5">
+                  Master Admin
                 </p>
               </div>
             )}
@@ -155,28 +161,28 @@ export default function Sidebar({
 
           <button
             onClick={onCloseMobile}
-            className="lg:hidden text-slate-400"
+            className="lg:hidden p-1.5 rounded-lg text-secondary hover:text-primary hover:bg-bg-card-hover active:scale-95 transition-all duration-150 active:scale-95"
             aria-label="Close navigation"
           >
-            <X size={20} />
+            <X size={20} style={{ color: "currentColor" }} />
           </button>
         </div>
 
         {/* PROFILE */}
         {!collapsed && (
-          <div className="px-5 py-5 border-b border-white/[0.08]">
+          <div className="px-5 py-4 border-b border-border-subtle">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-blue-500/15 text-blue-400 flex items-center justify-center font-bold border-2 border-blue-500 shrink-0">
+              <div className="w-10 h-10 rounded-full bg-brand-muted text-brand flex items-center justify-center font-semibold text-sm border-2 border-brand shrink-0">
                 {(isSuperAdmin ? "Dil Se Trader" : user?.name || user?.fullName || user?.full_name || "Employee")
                   .charAt(0)
                   .toUpperCase()}
               </div>
 
               <div className="min-w-0">
-                <p className="text-sm font-semibold truncate">
+                <p className="text-sm font-medium truncate text-primary">
                   {isSuperAdmin ? "Dil Se Trader" : user?.name || user?.fullName || user?.full_name || "Employee"}
                 </p>
-                <p className="text-xs text-slate-500 mt-1 truncate">
+                <p className="text-caption text-muted mt-1 truncate">
                   {isSuperAdmin ? "Super Admin" : user?.department || user?.department_name || "Employee"}
                 </p>
               </div>
@@ -185,7 +191,7 @@ export default function Sidebar({
         )}
 
         {/* NAVIGATION */}
-        <nav className="flex-1 overflow-y-auto px-4 py-5 space-y-6">
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
           {Object.entries(groupedDashboards).map(
             ([department, items]) => {
               const DepartmentIcon =
@@ -194,18 +200,14 @@ export default function Sidebar({
               return (
                 <section key={department}>
                   {!collapsed && (
-                    <div className="px-3 mb-0 flex items-center gap-2">
-                      <p className="px-3 mb-3 text-[10px] font-bold tracking-[2px] uppercase text-slate-500 flex items-center gap-2 -ml-3">
-                        Web Apps
-                      </p>
-                      {/* <DepartmentIcon size={13} className="text-slate-500" />
-                      <p className="text-[10px] font-bold tracking-[2px] uppercase text-slate-500">
+                    <div className="px-2 mb-2 flex items-center gap-2">
+                      <p className="text-caption text-muted flex items-center gap-2">
                         {department}
-                      </p> */}
+                      </p>
                     </div>
                   )}
 
-                  <div className="space-y-2">
+                  <div className="space-y-1">
                     {items.map(renderDashboard)}
                   </div>
                 </section>
@@ -214,8 +216,8 @@ export default function Sidebar({
           )}
 
           {dashboards.length === 0 && !collapsed && (
-            <p className="px-3 text-xs leading-6 text-slate-500">
-              No dashboards assigned to your account.
+            <p className="px-3 text-caption text-muted">
+              No applications assigned
             </p>
           )}
 
@@ -223,22 +225,24 @@ export default function Sidebar({
           {hasAdminAccess && (
             <section>
               {!collapsed && (
-                <p className="px-3 mb-3 text-[10px] font-bold tracking-[2px] uppercase text-slate-500">
-                  Administration
+                <p className="px-2 mb-2 text-caption text-muted">
+                  Administration Controls
                 </p>
               )}
 
-              <div className="space-y-2">
-
+              <div className="space-y-1">
                 <button
                   title={collapsed ? "Applications Management" : undefined}
                   onClick={() => {
                     onOpenApplications?.();
                     onCloseMobile();
                   }}
-                  className="w-full flex items-center justify-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06] border border-transparent transition border-white/[0.08] "
+                  className={`
+                    w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-secondary hover:text-primary hover:bg-bg-card-hover transition-all duration-150 active:scale-95
+                    ${collapsed ? "justify-center" : "justify-start"}
+                  `}
                 >
-                  <AppWindow size={19} />
+                  <AppWindow size={18} style={{ color: "currentColor" }} />
                   {!collapsed && <span>Applications</span>}
                 </button>
 
@@ -248,9 +252,12 @@ export default function Sidebar({
                     onOpenStaff?.();
                     onCloseMobile();
                   }}
-                  className="w-full flex items-center justify-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06] border border-transparent transition border-white/[0.08] "
+                  className={`
+                    w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-secondary hover:text-primary hover:bg-bg-card-hover transition-all duration-150 active:scale-95
+                    ${collapsed ? "justify-center" : "justify-start"}
+                  `}
                 >
-                  <UserCheck size={19} />
+                  <UserCheck size={18} style={{ color: "currentColor" }} />
                   {!collapsed && <span>Staff</span>}
                 </button>
 
@@ -260,55 +267,46 @@ export default function Sidebar({
                     onOpenDepartments?.();
                     onCloseMobile();
                   }}
-                  className="w-full flex items-center justify-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06] border border-transparent transition border-white/[0.08] "
+                  className={`
+                    w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-secondary hover:text-primary hover:bg-bg-card-hover transition-all duration-150 active:scale-95
+                    ${collapsed ? "justify-center" : "justify-start"}
+                  `}
                 >
-                  <Building2 size={19} />
+                  <Building2 size={18} style={{ color: "currentColor" }} />
                   {!collapsed && <span>Departments</span>}
                 </button>
-
-                {/* <button
-                  title={collapsed ? "Admin Panel" : undefined}
-                  onClick={() => {
-                    onOpenAdmin();
-                    onCloseMobile();
-                  }}
-                  className="w-full flex justify-center items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06] border border-transparent transition border-white/[0.08]"
-                >
-                  <ShieldCheck size={19} />
-                  {!collapsed && <span>Admin Panel</span>}
-                </button> */}
               </div>
             </section>
           )}
         </nav>
 
         {/* FOOTER */}
-        <div className="p-4 border-t border-white/[0.08] space-y-2">
+        <div className="p-3 border-t border-border-subtle space-y-1.5">
           <button
             onClick={onToggleCollapse}
-            className="hidden lg:flex w-full justify-start items-center gap-3 px-3 py-3 rounded-xl text-sm text-slate-400 hover:text-white hover:bg-white/[0.06]"
+            className="hidden lg:flex w-full items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-secondary hover:text-primary hover:bg-bg-card-hover active:scale-95 transition-all duration-150 active:scale-95"
           >
             {collapsed ? (
-              <PanelLeftOpen size={19} />
+              <PanelLeftOpen size={18} style={{ color: "currentColor" }} />
             ) : (
-              <PanelLeftClose size={19} />
+              <PanelLeftClose size={18} style={{ color: "currentColor" }} />
             )}
-            {!collapsed && <span>Collapse sidebar</span>}
+            {!collapsed && <span>Collapse</span>}
           </button>
 
           <button
             onClick={onLogout}
             disabled={logoutLoading}
-            className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-danger hover:bg-danger-muted disabled:opacity-50 transition-all duration-150 active:scale-95"
           >
-            <LogOut size={19} />
+            <LogOut size={18} style={{ color: "currentColor" }} />
             {!collapsed && (
               <span>{logoutLoading ? "Logging out..." : "Logout"}</span>
             )}
           </button>
 
           {!collapsed && (
-            <p className="text-[10px] text-slate-600 text-center pt-2">
+            <p className="text-caption text-muted text-center pt-1">
               © {new Date().getFullYear()} Dil Se Trader
             </p>
           )}

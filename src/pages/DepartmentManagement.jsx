@@ -26,7 +26,7 @@ import staffService from "../services/staffService";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import NoAccess from "../components/NoAccess";
-import { canManageStaff } from "../utils/permissions";
+import { canManageStaff, can } from "../utils/permissions";
 
 const emptyForm = {
   name: "",
@@ -103,10 +103,26 @@ export default function DepartmentManagement() {
       setUser(currentUser);
 
       const isSuperAdmin = canManageStaff(currentUser);
+      const canReadDepartments = isSuperAdmin || can(currentUser, "departments.read");
+      const canReadApps = isSuperAdmin || can(currentUser, "applications.read");
 
-      const applicationsResponse = isSuperAdmin
-        ? await applicationService.getAllApplications()
-        : await applicationService.getMyApplications();
+      const promises = [
+        canReadApps
+          ? applicationService.getAllApplications()
+          : applicationService.getMyApplications(),
+      ];
+
+      if (canReadDepartments) {
+        promises.push(departmentService.getDepartments());
+        if (isSuperAdmin || can(currentUser, "staff.read")) {
+          promises.push(staffService.getStaff());
+        }
+      }
+
+      const results = await Promise.all(promises);
+      const applicationsResponse = results[0];
+      const departmentsResponse = results[1];
+      const staffResponse = results[2];
 
       const applications = Array.isArray(applicationsResponse)
         ? applicationsResponse
@@ -130,14 +146,9 @@ export default function DepartmentManagement() {
 
       setDashboards(visibleApplications);
 
-      if (!isSuperAdmin) {
+      if (!departmentsResponse) {
         return;
       }
-
-      const [departmentsResponse, staffResponse] = await Promise.all([
-        departmentService.getDepartments(),
-        staffService.getStaff(),
-      ]);
 
       const departmentList = getList(departmentsResponse, "departments");
       const staffList = getList(staffResponse, "staff") || getList(staffResponse, "data");
@@ -330,7 +341,8 @@ export default function DepartmentManagement() {
   }
 
   if (!user) return null;
-  if (!canManageStaff(user)) return <NoAccess />;
+  const isSuperAdmin = canManageStaff(user);
+  if (!isSuperAdmin && !can(user, "departments.read")) return <NoAccess />;
 
   return (
     <div className="h-screen overflow-hidden bg-bg-page text-primary flex">
@@ -391,6 +403,7 @@ export default function DepartmentManagement() {
                   Refresh
                 </button>
 
+                {can(user, "departments.create") && (
                 <button
                   onClick={openAddModal}
                   className="btn btn-primary btn-sm"
@@ -398,6 +411,7 @@ export default function DepartmentManagement() {
                   <Plus size={18} />
                   Add Department
                 </button>
+              )}
               </div>
             </div>
 
@@ -572,27 +586,33 @@ export default function DepartmentManagement() {
                           </td>
                           <td className="text-right">
                             <div className="flex flex-wrap justify-end gap-2">
-                              <button
-                                onClick={() => openEditModal(dept)}
-                                title="Edit department"
-                                className="btn btn-ghost btn-sm"
-                              >
-                                <Pencil size={16} />
-                              </button>
-                              <button
-                                onClick={() => toggleStatus(dept)}
-                                title={dept.is_active ? "Disable department" : "Enable department"}
-                                className="btn btn-ghost btn-sm"
-                              >
-                                <Power size={16} />
-                              </button>
-                              <button
-                                onClick={() => deleteDepartment(dept)}
-                                title="Delete department"
-                                className="btn btn-ghost btn-sm btn-danger"
-                              >
-                                <Trash2 size={16} />
-                              </button>
+                              {can(user, "departments.update") && (
+                                <button
+                                  onClick={() => openEditModal(dept)}
+                                  title="Edit department"
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  <Pencil size={16} />
+                                </button>
+                              )}
+                              {can(user, "departments.update") && (
+                                <button
+                                  onClick={() => toggleStatus(dept)}
+                                  title={dept.is_active ? "Disable department" : "Enable department"}
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  <Power size={16} />
+                                </button>
+                              )}
+                              {can(user, "departments.delete") && (
+                                <button
+                                  onClick={() => deleteDepartment(dept)}
+                                  title="Delete department"
+                                  className="btn btn-ghost btn-sm btn-danger"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -631,27 +651,33 @@ export default function DepartmentManagement() {
                       </div>
 
                       <div className="flex flex-wrap justify-end gap-2 mt-4 pt-4 border-t border-border-subtle">
-                        <button
-                          onClick={() => openEditModal(dept)}
-                          title="Edit department"
-                          className="btn btn-ghost btn-sm"
-                        >
-                          <Pencil size={16} />
-                        </button>
-                        <button
-                          onClick={() => toggleStatus(dept)}
-                          title={dept.is_active ? "Disable department" : "Enable department"}
-                          className="btn btn-ghost btn-sm"
-                        >
-                          <Power size={16} />
-                        </button>
-                        <button
-                          onClick={() => deleteDepartment(dept)}
-                          title="Delete department"
-                          className="btn btn-ghost btn-sm btn-danger"
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                        {can(user, "departments.update") && (
+                          <button
+                            onClick={() => openEditModal(dept)}
+                            title="Edit department"
+                            className="btn btn-ghost btn-sm"
+                          >
+                            <Pencil size={16} />
+                          </button>
+                        )}
+                        {can(user, "departments.update") && (
+                          <button
+                            onClick={() => toggleStatus(dept)}
+                            title={dept.is_active ? "Disable department" : "Enable department"}
+                            className="btn btn-ghost btn-sm"
+                          >
+                            <Power size={16} />
+                          </button>
+                        )}
+                        {can(user, "departments.delete") && (
+                          <button
+                            onClick={() => deleteDepartment(dept)}
+                            title="Delete department"
+                            className="btn btn-ghost btn-sm btn-danger"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
                       </div>
                     </article>
                   ))}

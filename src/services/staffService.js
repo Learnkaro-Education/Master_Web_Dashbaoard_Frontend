@@ -63,6 +63,13 @@ const staffService = {
       body: JSON.stringify({ is_active }),
     });
   },
+
+  updatePermissions(id, permissions) {
+    return request(`/${id}/permissions`, {
+      method: "PATCH",
+      body: JSON.stringify({ permissions }),
+    });
+  },
 };
 
 export default staffService;

@@ -207,6 +207,13 @@ export default function Dashboard() {
     setMobileOpen(false);
   };
 
+  // Debug: log user passed to Sidebar
+  console.log("=== Dashboard passing user to Sidebar ===");
+  console.log("User:", user);
+  console.log("User role:", user?.role);
+  console.log("User permissions:", user?.permissions);
+  console.log("=====================");
+
   const closeDashboard = () => {
     navigate("/dashboard");
   };

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@import url("https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600&display=swap");
+/* @import url("https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600&display=swap"); */
 
 @theme {
   /* ===== COLOR PALETTE - Premium, Distinctive ===== */
@@ -1465,7 +1465,7 @@ textarea:focus-visible,
 
 @media (max-width: 1024px) {
   :root { --sidebar-width: 300px; }
-  .container { padding: 0 var(--space-5); }
+  .container { padding: calc(1.5 * var(--space-5)); }
   .grid-4, .grid-3 { grid-template-columns: repeat(2, 1fr); }
   .grid-5 { grid-template-columns: repeat(2, 1fr); }
 }

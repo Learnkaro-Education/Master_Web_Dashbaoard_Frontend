@@ -23,7 +23,7 @@ import applicationService from "../services/applicationService";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import NoAccess from "../components/NoAccess";
-import { canManageStaff } from "../utils/permissions";
+import { canManageStaff, can } from "../utils/permissions";
 import { getApplicationIcon } from "../utils/applicationIcons";
 
 const emptyForm = {
@@ -110,11 +110,19 @@ export default function ApplicationsManagement() {
       setUser(currentUser);
 
       const isSuperAdmin = canManageStaff(currentUser);
+      const canReadApps = isSuperAdmin || can(currentUser, "applications.read");
 
-      const [appsResponse, departmentsResponse] = await Promise.all([
-        applicationService.getAllApplications(),
-        applicationService.getDepartments(),
-      ]);
+      const promises = [
+        canReadApps
+          ? applicationService.getAllApplications()
+          : applicationService.getMyApplications(),
+      ];
+
+      if (isSuperAdmin || can(currentUser, "departments.read")) {
+        promises.push(applicationService.getDepartments());
+      }
+
+      const [appsResponse, departmentsResponse] = await Promise.all(promises);
 
       const applications = Array.isArray(appsResponse)
         ? appsResponse
@@ -144,7 +152,9 @@ export default function ApplicationsManagement() {
       setDashboards(
         applicationList.filter((app) => app && app.is_active !== false)
       );
-      setDepartments(getList(departmentsResponse, "departments"));
+      if (departmentsResponse) {
+        setDepartments(getList(departmentsResponse, "departments"));
+      }
     } catch (err) {
       if (err?.status === 401) {
         navigate("/login", {
@@ -188,6 +198,13 @@ export default function ApplicationsManagement() {
   const assignedCount = apps.filter(
     (app) => (app.departments || []).length > 0
   ).length;
+
+  // Debug: log user passed to Sidebar
+  console.log("=== ApplicationManagement passing user to Sidebar ===");
+  console.log("User:", user);
+  console.log("User role:", user?.role);
+  console.log("User permissions:", user?.permissions);
+  console.log("=====================");
 
   function openAddModal() {
     setEditingApp(null);
@@ -361,7 +378,8 @@ export default function ApplicationsManagement() {
   }
 
   if (!user) return null;
-  if (!canManageStaff(user)) return <NoAccess />;
+  const isSuperAdmin = canManageStaff(user);
+  if (!isSuperAdmin && !can(user, "applications.read")) return <NoAccess />;
 
   return (
     <div className="h-screen overflow-hidden bg-bg-page text-primary flex">
@@ -422,6 +440,7 @@ export default function ApplicationsManagement() {
                   Refresh
                 </button>
 
+                {can(user, "applications.create") && (
                 <button
                   onClick={openAddModal}
                   className="btn btn-primary btn-sm"
@@ -429,6 +448,7 @@ export default function ApplicationsManagement() {
                   <Plus size={18} />
                   Add Application
                 </button>
+              )}
               </div>
             </div>
 
@@ -618,34 +638,42 @@ export default function ApplicationsManagement() {
                           </td>
                           <td className="text-right">
                             <div className="flex flex-wrap justify-end gap-2">
-                              <button
-                                onClick={() => openAssignment(app)}
-                                title="Assign departments"
-                                className="btn btn-ghost btn-sm"
-                              >
-                                <Users size={16} />
-                              </button>
-                              <button
-                                onClick={() => openEditModal(app)}
-                                title="Edit application"
-                                className="btn btn-ghost btn-sm"
-                              >
-                                <Pencil size={16} />
-                              </button>
-                              <button
-                                onClick={() => toggleStatus(app)}
-                                title={app.is_active ? "Disable application" : "Enable application"}
-                                className="btn btn-ghost btn-sm"
-                              >
-                                <Power size={16} />
-                              </button>
-                              <button
-                                onClick={() => deleteApp(app)}
-                                title="Delete application"
-                                className="btn btn-ghost btn-sm btn-danger"
-                              >
-                                <Trash2 size={16} />
-                              </button>
+                              {can(user, "applications.update") && (
+                                <button
+                                  onClick={() => openAssignment(app)}
+                                  title="Assign departments"
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  <Users size={16} />
+                                </button>
+                              )}
+                              {can(user, "applications.update") && (
+                                <button
+                                  onClick={() => openEditModal(app)}
+                                  title="Edit application"
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  <Pencil size={16} />
+                                </button>
+                              )}
+                              {can(user, "applications.update") && (
+                                <button
+                                  onClick={() => toggleStatus(app)}
+                                  title={app.is_active ? "Disable application" : "Enable application"}
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  <Power size={16} />
+                                </button>
+                              )}
+                              {can(user, "applications.delete") && (
+                                <button
+                                  onClick={() => deleteApp(app)}
+                                  title="Delete application"
+                                  className="btn btn-ghost btn-sm btn-danger"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -684,34 +712,42 @@ export default function ApplicationsManagement() {
                       </div>
 
                       <div className="flex flex-wrap justify-end gap-2 mt-4 pt-4 border-t border-border-subtle">
-                        <button
-                          onClick={() => openAssignment(app)}
-                          title="Assign departments"
-                          className="btn btn-ghost btn-sm"
-                        >
-                          <Users size={16} />
-                        </button>
-                        <button
-                          onClick={() => openEditModal(app)}
-                          title="Edit application"
-                          className="btn btn-ghost btn-sm"
-                        >
-                          <Pencil size={16} />
-                        </button>
-                        <button
-                          onClick={() => toggleStatus(app)}
-                          title={app.is_active ? "Disable application" : "Enable application"}
-                          className="btn btn-ghost btn-sm"
-                        >
-                          <Power size={16} />
-                        </button>
-                        <button
-                          onClick={() => deleteApp(app)}
-                          title="Delete application"
-                          className="btn btn-ghost btn-sm btn-danger"
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                        {can(user, "applications.update") && (
+                          <button
+                            onClick={() => openAssignment(app)}
+                            title="Assign departments"
+                            className="btn btn-ghost btn-sm"
+                          >
+                            <Users size={16} />
+                          </button>
+                        )}
+                        {can(user, "applications.update") && (
+                          <button
+                            onClick={() => openEditModal(app)}
+                            title="Edit application"
+                            className="btn btn-ghost btn-sm"
+                          >
+                            <Pencil size={16} />
+                          </button>
+                        )}
+                        {can(user, "applications.update") && (
+                          <button
+                            onClick={() => toggleStatus(app)}
+                            title={app.is_active ? "Disable application" : "Enable application"}
+                            className="btn btn-ghost btn-sm"
+                          >
+                            <Power size={16} />
+                          </button>
+                        )}
+                        {can(user, "applications.delete") && (
+                          <button
+                            onClick={() => deleteApp(app)}
+                            title="Delete application"
+                            className="btn btn-ghost btn-sm btn-danger"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
                       </div>
                     </article>
                   ))}

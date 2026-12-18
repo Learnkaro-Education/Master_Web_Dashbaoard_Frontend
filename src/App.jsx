@@ -1,40 +1,12 @@
 import React from "react";
-import { authService } from "./services/authService";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import ProtectedRoute from "./components/ProtectedRoute";
 import PublicRoute from "./components/PublicRoute";
-import { canManageStaff } from "./utils/permissions";
-import NoAccess from "./components/NoAccess";
 import ApplicationsManagement from "./pages/ApplicationManagement";
 import StaffManagement from "./pages/StaffManagement";
 import DepartmentManagement from "./pages/DepartmentManagement";
-
-function AdminAccessRoute() {
-  const [user, setUser] = React.useState(null);
-  const [loading, setLoading] = React.useState(true);
-
-  React.useEffect(() => {
-    authService.getMe()
-      .then((data) => {
-        setUser(data.admin || data.user || data.data?.user || null);
-      })
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading) {
-    return <div className="p-10 text-white">Checking access...</div>;
-  }
-
-  if (!canManageStaff(user)) {
-    return <NoAccess />;
-  }
-
-  return <PlaceholderPage title="Admin Panel" />;
-}
-
 
 // function PlaceholderPage({ title }) {
 //   return (

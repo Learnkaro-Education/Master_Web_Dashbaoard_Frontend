@@ -30,10 +30,13 @@ import applicationService from "../services/applicationService";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import NoAccess from "../components/NoAccess";
+import PermissionMatrix from "../components/PermissionMatrix";
 import {
   can,
-  canManageStaff,
-  getUserPermissions,
+  isSuperAdmin as checkSuperAdmin,
+  canAssignPermissions,
+  buildPermissionState,
+  summarizePermissions,
 } from "../utils/permissions";
 import { getApplicationIcon } from "../utils/applicationIcons";
 
@@ -106,6 +109,7 @@ export default function StaffManagement() {
   const [modal, setModal] = useState("");
   const [editingStaff, setEditingStaff] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  const [formPermissions, setFormPermissions] = useState(buildPermissionState({}));
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -132,7 +136,7 @@ export default function StaffManagement() {
 
       setUser(currentUser);
 
-      const isSuperAdmin = currentUser?.role === "super_admin" || currentUser?.role === "superadmin";
+      const isSuperAdmin = checkSuperAdmin(currentUser);
 
       // For super admins, fetch all applications to populate sidebar dashboards
       const applicationsResponse = isSuperAdmin
@@ -161,17 +165,16 @@ export default function StaffManagement() {
 
       setDashboards(visibleApplications);
 
-      if (!isSuperAdmin) {
-        return;
-      }
-
       const [staffResponse, departmentsResponse] = await Promise.all([
         staffService.getStaff(),
-        applicationService.getDepartments(),
+        // Department list needs Departments read.
+        can(currentUser, "departments.read")
+          ? applicationService.getDepartments()
+          : Promise.resolve(null),
       ]);
 
       const staffList = getList(staffResponse, "staff");
-      const departmentList = getList(departmentsResponse, "departments");
+      const departmentList = departmentsResponse ? getList(departmentsResponse, "departments") : [];
 
       setStaff(staffList);
       setDepartments(departmentList.filter(d => d.is_active !== false));
@@ -223,6 +226,7 @@ export default function StaffManagement() {
   function openAddModal() {
     setEditingStaff(null);
     setForm({ ...emptyForm, department_id: departments[0]?.id || "" });
+    setFormPermissions(buildPermissionState({}));
     setError("");
     setModal("form");
   }
@@ -236,6 +240,7 @@ export default function StaffManagement() {
       department_id: String(member.department_id || ""),
       is_active: member.is_active ?? true,
     });
+    setFormPermissions(buildPermissionState(member.permissions));
     setError("");
     setModal("form");
   }
@@ -274,6 +279,8 @@ export default function StaffManagement() {
         return;
       }
 
+      const superAdmin = canAssignPermissions(user);
+
       if (editingStaff) {
         await staffService.updateStaff(editingStaff.id, {
           full_name: payload.full_name,
@@ -286,9 +293,13 @@ export default function StaffManagement() {
           await staffService.updateStatus(editingStaff.id, payload.is_active);
         }
 
+        if (superAdmin) {
+          await staffService.updatePermissions(editingStaff.id, formPermissions);
+        }
+
         setSuccess("Employee updated successfully.");
       } else {
-        await staffService.createStaff(payload);
+        await staffService.createStaff(superAdmin ? { ...payload, permissions: formPermissions } : payload);
         setSuccess("Employee created successfully.");
       }
 
@@ -338,67 +349,25 @@ export default function StaffManagement() {
     }
   }
 
-  const RESOURCES = ["staff", "applications", "departments"];
-  const ACTIONS = ["read", "create", "update", "delete", "manage"];
-
-  // Initialize empty permission state
-  function getInitialPermissions() {
-    const perms = {};
-    for (const resource of RESOURCES) {
-      for (const action of ACTIONS) {
-        perms[`${resource}.${action}`] = false;
-      }
-    }
-    return perms;
+  function permissionsFor(member) {
+    return buildPermissionState(member?.permissions);
   }
 
-  // Apply a preset to the permission state
-  function applyPreset(presetName) {
-    const presets = {
-      read_only: {
-        create: false,
-        read: true,
-        update: false,
-        delete: false,
-        manage: false,
-      },
-      read_update: {
-        create: false,
-        read: true,
-        update: true,
-        delete: false,
-        manage: true,
-      },
-      all_no_delete: {
-        create: true,
-        read: true,
-        update: true,
-        delete: false,
-        manage: true,
-      },
-      all_with_delete: {
-        create: true,
-        read: true,
-        update: true,
-        delete: true,
-        manage: true,
-      },
-    };
+  function openAssignModal(member = null) {
+    if (!canAssignPermissions(user)) return;
+    setAssignTarget({ staffId: member ? Number(member.id) : null });
+    setAssignPermissions(permissionsFor(member));
+  }
 
-    const preset = presets[presetName];
-    if (!preset) return getInitialPermissions();
-
-    const perms = {};
-    for (const resource of RESOURCES) {
-      for (const action of ACTIONS) {
-        perms[`${resource}.${action}`] = preset[action] || false;
-      }
-    }
-    return perms;
+  function closeAssignModal() {
+    setAssignTarget(null);
+    setAssignPermissions({});
   }
 
   async function handleAssignPermissions(event) {
     event.preventDefault();
+
+    if (!canAssignPermissions(user)) return;
 
     const staffId = assignTarget?.staffId;
     if (!Number.isSafeInteger(staffId) || staffId <= 0) {
@@ -406,16 +375,8 @@ export default function StaffManagement() {
       return;
     }
 
-    // Collect permissions from checkbox state
-    const permissions = {};
-    for (const [key, value] of Object.entries(assignPermissions)) {
-      if (value) permissions[key] = true;
-    }
-
-    if (Object.keys(permissions).length === 0) {
-      setError("Please select at least one permission.");
-      return;
-    }
+    // Nothing is assigned by default. Read is auto-added by the matrix when needed.
+    const permissions = buildPermissionState(assignPermissions);
 
     try {
       setAssigning(true);
@@ -423,8 +384,7 @@ export default function StaffManagement() {
       setSuccess("");
       await staffService.updatePermissions(staffId, permissions);
       setSuccess("Employee permissions updated successfully.");
-      setAssignTarget(null);
-      setAssignPermissions(getInitialPermissions());
+      closeAssignModal();
       await loadData(true);
     } catch (err) {
       setError(err.message || "Unable to update permissions.");
@@ -462,7 +422,7 @@ export default function StaffManagement() {
   }
 
   if (!user) return null;
-  if (!canManageStaff(user)) return <NoAccess />;
+  if (!can(user, "staff.read")) return <NoAccess />;
 
   return (
     <div className="h-screen overflow-hidden bg-bg-page text-primary flex">
@@ -523,28 +483,24 @@ export default function StaffManagement() {
                   Refresh
                 </button>
 
-                <button
-                  onClick={openAddModal}
-                  className="btn btn-primary btn-sm"
-                >
-                  <UserPlus size={18} />
-                  Add Employee
-                </button>
-
-  
+                {can(user, "staff.create") && can(user, "departments.read") && (
                   <button
-                    onClick={() => {
-                      if (assignTarget) {
-                        setAssignTarget(null);
-                      } else {
-                        setAssignTarget({ staffId: null });
-                        setAssignPermissions(getInitialPermissions());
-                      }
-                    }}
+                    onClick={openAddModal}
                     className="btn btn-primary btn-sm"
                   >
-                    {assignTarget ? "Cancel Assignment" : <><UserKey size={18} /> Assign Permissions</>}
+                    <UserPlus size={18} />
+                    Add Employee
                   </button>
+                )}
+
+                {/* {canAssignPermissions(user) && (
+                  <button
+                    onClick={() => openAssignModal()}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <UserKey size={18} /> Assign Permissions
+                  </button>
+                )} */}
               </div>
             </div>
 
@@ -743,19 +699,8 @@ export default function StaffManagement() {
                             <span className={`badge ${member.is_active ? "badge-success" : "badge-neutral"}`}>
                               {member.is_active ? "Active" : "Inactive"}
                             </span>
-                            {member.permissions && (
-                              <div className="flex flex-col sm:flex-row gap-1 mt-1 text-xs">
-                                {Object.entries(member.permissions).map(([key, value]) => {
-                                  if (value) {
-                                    const [resource, action] = key.split(".");
-                                    return (
-                                      <span key={key} className={`badge badge-xs bg-gray-100 text-gray-700`}>
-                                        {resource}.{action}
-                                      </span>
-                                    );
-                                  }
-                                })}
-                              </div>
+                            {canAssignPermissions(user) && member.permissions && (
+                              <p className="mt-1 text-xs text-muted">{summarizePermissions(member.permissions)}</p>
                             )}
                           </td>
                           <td className="text-right">
@@ -776,6 +721,15 @@ export default function StaffManagement() {
                                   className="btn btn-ghost btn-sm"
                                 >
                                   <Power size={16} />
+                                </button>
+                              )}
+                              {canAssignPermissions(user) && (
+                                <button
+                                  onClick={() => openAssignModal(member)}
+                                  title="Assign permissions"
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  <UserKey size={16} />
                                 </button>
                               )}
                               {can(user, "staff.delete") && (
@@ -813,22 +767,8 @@ export default function StaffManagement() {
                       <h3 className="font-semibold text-lg mt-5">{member.full_name}</h3>
                       <p className="text-caption text-muted mt-1">ID: {member.id}</p>
 
-                      {member.permissions && (
-                        <div className="flex flex-wrap gap-1 mt-2 mb-3">
-                          {Object.entries(member.permissions).map(([key, value]) => {
-                            if (value) {
-                              const [resource, action] = key.split(".");
-                              return (
-                                <span
-                                  key={key}
-                                  className={`badge badge-xs bg-gray-100 text-gray-700`}
-                                >
-                                  {resource}.{action}
-                                </span>
-                              );
-                            }
-                          })}
-                        </div>
+                      {canAssignPermissions(user) && member.permissions && (
+                        <p className="mt-1 text-xs text-muted">{summarizePermissions(member.permissions)}</p>
                       )}
 
                       <div className="mt-3 space-y-2 text-sm text-secondary">
@@ -869,7 +809,16 @@ export default function StaffManagement() {
                             <Power size={16} />
                           </button>
                         )}
-                        {can(user, "staff.delete") && (
+                        {canAssignPermissions(user) && (
+                                <button
+                                  onClick={() => openAssignModal(member)}
+                                  title="Assign permissions"
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  <UserKey size={16} />
+                                </button>
+                              )}
+                              {can(user, "staff.delete") && (
                           <button
                             onClick={() => deleteStaff(member)}
                             title="Delete employee"
@@ -947,6 +896,7 @@ export default function StaffManagement() {
                   />
                 </div>
 
+                {can(user, "departments.read") && (
                 <div className="field">
                   <label className="field-label">Department</label>
                   <select
@@ -964,6 +914,7 @@ export default function StaffManagement() {
                     ))}
                   </select>
                 </div>
+                )}
 
                 <label className="field field-checkbox">
                   <input
@@ -975,6 +926,13 @@ export default function StaffManagement() {
                   />
                   <span className="field-checkbox-label">Employee is active</span>
                 </label>
+
+                {canAssignPermissions(user) && (
+                  <div className="space-y-2">
+                    <p className="field-label">Permissions</p>
+                    <PermissionMatrix value={formPermissions} onChange={setFormPermissions} />
+                  </div>
+                )}
 
                 <div className="modal-footer">
                   <button
@@ -999,20 +957,20 @@ export default function StaffManagement() {
         </div>
       )}
 
-      {assignTarget && (
+      {assignTarget && canAssignPermissions(user) && (
         <div
           className="modal-overlay"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setAssignTarget(null);
+            if (event.target === event.currentTarget && !assigning) closeAssignModal();
           }}
         >
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" style={{ maxWidth: "640px" }}>
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="assign-modal-title" style={{ maxWidth: "560px" }}>
             <div className="modal-header">
-              <h3 id="modal-title" className="modal-title">
-                Assign Permissions to Staff
+              <h3 id="assign-modal-title" className="modal-title">
+                Assign Permissions
               </h3>
               <button
-                onClick={() => setAssignTarget(null)}
+                onClick={closeAssignModal}
                 className="modal-close"
                 aria-label="Close modal"
               >
@@ -1020,107 +978,48 @@ export default function StaffManagement() {
               </button>
             </div>
             <div className="modal-body">
-              <form
-                onSubmit={handleAssignPermissions}
-                className="space-y-4"
-                noValidate
-              >
+              <form onSubmit={handleAssignPermissions} className="space-y-5" noValidate>
                 <div className="field">
-                  <label className="field-label">Select Staff Member</label>
+                  <label className="field-label">Staff Member</label>
                   <select
-                    name="staffId"
                     className="field-select"
                     value={assignTarget.staffId || ""}
                     onChange={(e) => {
-                      setAssignTarget((prev) => ({ ...prev, staffId: Number(e.target.value) || null }));
+                      const member = staff.find((m) => String(m.id) === e.target.value);
+                      setAssignTarget({ staffId: member ? Number(member.id) : null });
+                      setAssignPermissions(permissionsFor(member));
                     }}
                   >
                     <option value="">-- Select a staff member --</option>
                     {staff.map((member) => (
                       <option key={member.id} value={member.id}>
-                        {member.full_name} (ID: {member.id})
+                        {member.full_name}
                       </option>
                     ))}
                   </select>
                 </div>
 
-                <div className="space-y-3 p-3 bg-gray-50 rounded-lg">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-medium text-primary">Permission Presets</h4>
-                    <select
-                      className="field-select w-auto"
-                      onChange={(e) => {
-                        const preset = e.target.value;
-                        if (preset) {
-                          setAssignPermissions(applyPreset(preset));
-                        }
-                        e.target.value = "";
-                      }}
-                    >
-                      <option value="" disabled selected>-- Apply a preset --</option>
-                      <option value="read_only">Read-only</option>
-                      <option value="read_update">Read + Update</option>
-                      <option value="all_no_delete">All CRUD (no delete)</option>
-                      <option value="all_with_delete">All CRUD (with delete)</option>
-                    </select>
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="text-left text-muted border-b border-border-subtle">
-                          <th className="pb-2 pr-4 font-medium w-40">Resource</th>
-                          {ACTIONS.map((action) => (
-                            <th key={action} className="pb-2 px-3 font-medium text-center capitalize">
-                              {action}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {RESOURCES.map((resource) => (
-                          <tr key={resource} className="border-b border-border-subtle last:border-0">
-                            <td className="py-3 pr-4 font-medium capitalize">{resource}</td>
-                            {ACTIONS.map((action) => {
-                              const key = `${resource}.${action}`;
-                              return (
-                                <td key={key} className="py-2 px-3 text-center">
-                                  <input
-                                    type="checkbox"
-                                    checked={assignPermissions[key] || false}
-                                    onChange={(e) => {
-                                      setAssignPermissions((prev) => ({
-                                        ...prev,
-                                        [key]: e.target.checked,
-                                      }));
-                                    }}
-                                    className="checkbox checkbox-primary"
-                                  />
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+                <PermissionMatrix
+                  value={assignPermissions}
+                  onChange={setAssignPermissions}
+                  disabled={!assignTarget.staffId}
+                />
 
                 <div className="modal-footer">
                   <button
                     type="button"
                     disabled={assigning}
-                    onClick={() => setAssignTarget(null)}
+                    onClick={closeAssignModal}
                     className="btn btn-secondary"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    disabled={assigning}
+                    disabled={assigning || !assignTarget.staffId}
                     className="btn btn-primary"
                   >
-                    {assigning ? "Updating..." : "Update Permissions"}
+                    {assigning ? "Saving..." : "Save Permissions"}
                   </button>
                 </div>
               </form>

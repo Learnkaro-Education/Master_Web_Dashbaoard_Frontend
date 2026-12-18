@@ -8,7 +8,7 @@ import Sidebar from "../components/Sidebar";
 import NoAccess from "../components/NoAccess";
 import {
   canOpenDashboard,
-  canManageStaff,
+  isSuperAdmin as checkSuperAdmin,
 } from "../utils/permissions";
 import { getApplicationIcon } from "../utils/applicationIcons";
 import applicationService from "../services/applicationService";
@@ -21,42 +21,6 @@ import applicationService from "../services/applicationService";
 //   "market-mover": "https://marketmovers-kappa.vercel.app/",
 //   "trade-poster": "https://trade.dilsetrader.in/",
 // };
-
-function normalizeDashboardList(data) {
-  const user = data?.admin || data?.user || data?.data?.user || {};
-
-  const list =
-    data?.dashboards ||
-    user?.dashboards ||
-    data?.data?.dashboards ||
-    [];
-
-  if (!Array.isArray(list)) return [];
-
-  return list
-    .filter((item) => item && item.is_active !== false)
-    .map((item, index) => {
-      const slug = String(
-        item.slug || item.code || item.id || `dashboard-${index}`
-      ).toLowerCase();
-
-      const knownUrl = applicationUrls[slug];
-
-      return {
-        ...item,
-        id: item.id ?? slug,
-        slug,
-        name: item.name || item.title || "Dashboard",
-        department: item.department || item.department_name || "Other",
-        url: item.url || item.external_url || knownUrl || "",
-        type:
-          item.type ||
-          (item.url || item.external_url || knownUrl ? "external" : "internal"),
-        order: item.order ?? item.sort_order ?? index,
-      };
-    })
-    .sort((a, b) => a.order - b.order);
-}
 
 function getUser(data) {
   return (
@@ -100,7 +64,7 @@ export default function Dashboard() {
 
       setUser(currentUser);
 
-      const isSuperAdmin = canManageStaff(currentUser);
+      const isSuperAdmin = checkSuperAdmin(currentUser);
 
       const response = isSuperAdmin
         ? await applicationService.getAllApplications()

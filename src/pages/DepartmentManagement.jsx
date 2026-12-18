@@ -26,7 +26,7 @@ import staffService from "../services/staffService";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import NoAccess from "../components/NoAccess";
-import { canManageStaff, can } from "../utils/permissions";
+import { isSuperAdmin as checkSuperAdmin, can } from "../utils/permissions";
 
 const emptyForm = {
   name: "",
@@ -63,6 +63,7 @@ export default function DepartmentManagement() {
 
   const [user, setUser] = useState(null);
   const [dashboards, setDashboards] = useState([]);
+  const [showStaffCounts, setShowStaffCounts] = useState(true);
   const [departments, setDepartments] = useState([]);
 
   const [loading, setLoading] = useState(true);
@@ -102,47 +103,21 @@ export default function DepartmentManagement() {
 
       setUser(currentUser);
 
-      const isSuperAdmin = canManageStaff(currentUser);
-      const canReadDepartments = isSuperAdmin || can(currentUser, "departments.read");
-      const canReadApps = isSuperAdmin || can(currentUser, "applications.read");
+      const superAdmin = checkSuperAdmin(currentUser);
 
-      const promises = [
-        canReadApps
+      // Sidebar shows only the apps assigned to this user (all apps for Super Admin).
+      const [myAppsResponse, departmentsResponse, staffResponse] = await Promise.all([
+        superAdmin
           ? applicationService.getAllApplications()
           : applicationService.getMyApplications(),
-      ];
+        departmentService.getDepartments(),
+        // Staff counts need Staff read; otherwise they show "—".
+        can(currentUser, "staff.read") ? staffService.getStaff() : Promise.resolve(null),
+      ]);
+      setShowStaffCounts(Boolean(staffResponse));
 
-      if (canReadDepartments) {
-        promises.push(departmentService.getDepartments());
-        if (isSuperAdmin || can(currentUser, "staff.read")) {
-          promises.push(staffService.getStaff());
-        }
-      }
-
-      const results = await Promise.all(promises);
-      const applicationsResponse = results[0];
-      const departmentsResponse = results[1];
-      const staffResponse = results[2];
-
-      const applications = Array.isArray(applicationsResponse)
-        ? applicationsResponse
-        : applicationsResponse?.applications ||
-        applicationsResponse?.data?.applications ||
-        applicationsResponse?.data?.data?.applications ||
-        (Array.isArray(applicationsResponse?.data) ? applicationsResponse.data : []);
-
-      const visibleApplications = applications
-        .filter((app) => app && app.is_active !== false)
-        .map((app) => ({
-          ...app,
-          id: app.id,
-          slug: app.slug,
-          name: app.name,
-          category: app.category || "Other",
-          type: app.type || "external",
-          url: app.url || app.external_url || "",
-          description: app.description || "",
-        }));
+      const visibleApplications = getList(myAppsResponse, "applications")
+        .filter((app) => app && app.is_active !== false);
 
       setDashboards(visibleApplications);
 
@@ -155,8 +130,8 @@ export default function DepartmentManagement() {
 
       const departmentsWithStats = departmentList.map((dept) => ({
         ...dept,
-        staff_count: staffList.filter((s) => s.department_id === dept.id).length,
-        active_staff_count: staffList.filter((s) => s.department_id === dept.id && s.is_active).length,
+        staff_count: staffResponse ? staffList.filter((s) => s.department_id === dept.id).length : null,
+        active_staff_count: staffResponse ? staffList.filter((s) => s.department_id === dept.id && s.is_active).length : null,
       }));
 
       setDepartments(departmentsWithStats);
@@ -341,8 +316,7 @@ export default function DepartmentManagement() {
   }
 
   if (!user) return null;
-  const isSuperAdmin = canManageStaff(user);
-  if (!isSuperAdmin && !can(user, "departments.read")) return <NoAccess />;
+  if (!can(user, "departments.read")) return <NoAccess />;
 
   return (
     <div className="h-screen overflow-hidden bg-bg-page text-primary flex">
@@ -475,7 +449,7 @@ export default function DepartmentManagement() {
                 </div>
                 <div className="stat-content">
                   <p className="stat-label">Total Employees</p>
-                  <p className="stat-value">{totalStaff}</p>
+                  <p className="stat-value">{showStaffCounts ? totalStaff : "—"}</p>
                   <p className="stat-detail">Across all departments</p>
                 </div>
               </div>
@@ -576,7 +550,7 @@ export default function DepartmentManagement() {
                           <td className="text-secondary">
                             <div className="flex items-center gap-1">
                               <Users size={14} />
-                              <span>{dept.staff_count || 0} employees</span>
+                              <span>{showStaffCounts ? dept.staff_count || 0 : "—"} employees</span>
                             </div>
                           </td>
                           <td>
@@ -642,11 +616,11 @@ export default function DepartmentManagement() {
                       <div className="mt-3 space-y-2 text-sm text-secondary">
                         <div className="flex items-center gap-2">
                           <Users size={14} />
-                          <span>{dept.staff_count || 0} employees</span>
+                          <span>{showStaffCounts ? dept.staff_count || 0 : "—"} employees</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <Check size={14} />
-                          <span>{dept.active_staff_count || 0} active</span>
+                          <span>{showStaffCounts ? dept.active_staff_count || 0 : "—"} active</span>
                         </div>
                       </div>
 

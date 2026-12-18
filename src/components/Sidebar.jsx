@@ -1,5 +1,5 @@
 import { LayoutDashboard, Users, TrendingUp, Settings, Wallet, Megaphone, Headset, MoreHorizontal, LogOut, ShieldCheck, ChevronRight, ExternalLink, AppWindow, Bitcoin, Activity, Menu, X, PanelLeftClose, PanelLeftOpen, ChartCandlestick, Building2, UserCheck } from "lucide-react";
-import { canManageStaff, canOpenDashboard, can } from "../utils/permissions";
+import { canOpenDashboard, isSuperAdmin as checkSuperAdmin, canViewSection, canSeeAdministration } from "../utils/permissions";
 import { getApplicationIcon } from "../utils/applicationIcons";
 
 const departmentIcons = {
@@ -55,32 +55,13 @@ export default function Sidebar({
     return groups;
   }, {});
 
-  const hasAdminAccess = canManageStaff(user);
-  const isSuperAdmin = user?.role === "super_admin" || user?.role === "superadmin";
-  const canReadApps = isSuperAdmin || can(user, "applications.read");
-  const canReadStaff = isSuperAdmin || can(user, "staff.read") || can(user, "staff.manage");
-  const canReadDepartments = isSuperAdmin || can(user, "departments.read") || can(user, "departments.manage");
-  const canManageApps = isSuperAdmin || can(user, "applications.manage");
-  const canManageStaffPerm = isSuperAdmin || can(user, "staff.manage");
-  const canManageDepartments = isSuperAdmin || can(user, "departments.manage");
-  // Show admin nav only if user has manage permissions (not just read-only)
-  const hasAnyAdminNav = isSuperAdmin || canManageApps || canManageStaffPerm || canManageDepartments;
-
-  // Debug logging - ALWAYS log to see what's happening at render time
-  console.log("=== Sidebar RENDER ===");
-  console.log("User:", user);
-  console.log("User role:", user?.role);
-  console.log("isSuperAdmin:", isSuperAdmin);
-  console.log("canReadApps:", canReadApps);
-  console.log("canReadStaff:", canReadStaff);
-  console.log("canReadDepartments:", canReadDepartments);
-  console.log("canManageApps:", canManageApps);
-  console.log("canManageStaffPerm:", canManageStaffPerm);
-  console.log("canManageDepartments:", canManageDepartments);
-  console.log("hasAnyAdminNav:", hasAnyAdminNav);
-  console.log("User permissions:", user?.permissions);
-  // console.log("getUserPermissions:", require("../utils/permissions").getUserPermissions(user));
-  console.log("=====================");
+  const isSuperAdmin = checkSuperAdmin(user);
+  // A menu item appears only for sections where the Super Admin assigned Read
+  // (any Create/Update/Delete implies Read). No Read anywhere = no Administration group.
+  const showApplicationsNav = canViewSection(user, "applications");
+  const showStaffNav = canViewSection(user, "staff");
+  const showDepartmentsNav = canViewSection(user, "departments");
+  const hasAnyAdminNav = canSeeAdministration(user);
 
   const renderDashboard = (dashboard) => {
     if (!canOpenDashboard(user, dashboard)) return null;
@@ -255,7 +236,7 @@ export default function Sidebar({
               )}
 
               <div className="space-y-1">
-                {canReadApps && (
+                {showApplicationsNav && (
                   <button
                     title={collapsed ? "Applications Management" : undefined}
                     onClick={() => {
@@ -272,7 +253,7 @@ export default function Sidebar({
                   </button>
                 )}
 
-                {canReadStaff && (
+                {showStaffNav && (
                   <button
                     title={collapsed ? "Staff Management" : undefined}
                     onClick={() => {
@@ -289,7 +270,7 @@ export default function Sidebar({
                   </button>
                 )}
 
-                {canReadDepartments && (
+                {showDepartmentsNav && (
                   <button
                     title={collapsed ? "Department Management" : undefined}
                     onClick={() => {

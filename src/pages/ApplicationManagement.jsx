@@ -824,7 +824,6 @@ export default function ApplicationsManagement() {
                   </div>
                 </div>
 
-                {/* {form.type === "external" && ( */}
                 <div className="field">
                   <label className="field-label">Application URL</label>
                   <input
@@ -836,7 +835,6 @@ export default function ApplicationsManagement() {
                     className="field-input"
                   />
                 </div>
-                {/* )} */}
 
                 <div className="field">
                   <label className="field-label flex items-center gap-2">

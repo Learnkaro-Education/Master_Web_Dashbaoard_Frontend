@@ -708,7 +708,7 @@ export default function DepartmentManagement() {
                   />
                 </div>
 
-                <label className="field field-checkbox">
+                {/* <label className="field field-checkbox">
                   <input
                     type="checkbox"
                     name="is_active"
@@ -717,7 +717,7 @@ export default function DepartmentManagement() {
                     className="field-checkbox-input"
                   />
                   <span className="field-checkbox-label">Department is active</span>
-                </label>
+                </label> */}
 
                 <div className="modal-footer">
                   <button

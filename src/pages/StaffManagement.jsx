@@ -916,7 +916,7 @@ export default function StaffManagement() {
                 </div>
                 )}
 
-                <label className="field field-checkbox">
+                {/* <label className="field field-checkbox">
                   <input
                     type="checkbox"
                     name="is_active"
@@ -925,7 +925,7 @@ export default function StaffManagement() {
                     className="field-checkbox-input"
                   />
                   <span className="field-checkbox-label">Employee is active</span>
-                </label>
+                </label> */}
 
                 {canAssignPermissions(user) && (
                   <div className="space-y-2">
@@ -1014,6 +1014,7 @@ export default function StaffManagement() {
                   >
                     Cancel
                   </button>
+                  
                   <button
                     type="submit"
                     disabled={assigning || !assignTarget.staffId}

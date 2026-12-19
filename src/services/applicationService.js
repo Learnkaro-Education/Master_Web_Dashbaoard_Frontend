@@ -1,20 +1,27 @@
-const API_URL =
-  import.meta.env.VITE_API_URL;
+const API_URL = import.meta.env.VITE_API_URL;
+
+// const API_URL = (
+//   (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+//     ? ""
+//     : (import.meta.env.VITE_API_URL || "")
+// ).replace(/\/$/, "");
 
 async function request(endpoint, options = {}) {
   const cleanEndpoint = endpoint.replace(/^\/+/, "");
 
-  const response = await fetch(
-    `${API_URL}/api/apps/${cleanEndpoint}`,
-    {
+  let response;
+  try {
+    response = await fetch(`${API_URL}/api/apps/${cleanEndpoint}`, {
       ...options,
       credentials: "include",
       headers: {
         "Content-Type": "application/json",
         ...options.headers,
       },
-    }
-  );
+    });
+  } catch {
+    throw new Error("Unable to connect to the server.");
+  }
 
   const data = await response.json().catch(() => ({}));
 

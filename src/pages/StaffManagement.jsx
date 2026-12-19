@@ -18,6 +18,10 @@ import {
   List,
   LayoutGrid,
   ChevronDown,
+  Settings,
+  Shield,
+  Key,
+  UserKey,
 } from "lucide-react";
 
 import { authService } from "../services/authService";
@@ -26,7 +30,14 @@ import applicationService from "../services/applicationService";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import NoAccess from "../components/NoAccess";
-import { canManageStaff } from "../utils/permissions";
+import PermissionMatrix from "../components/PermissionMatrix";
+import {
+  can,
+  isSuperAdmin as checkSuperAdmin,
+  canAssignPermissions,
+  buildPermissionState,
+  summarizePermissions,
+} from "../utils/permissions";
 import { getApplicationIcon } from "../utils/applicationIcons";
 
 const emptyForm = {
@@ -98,9 +109,14 @@ export default function StaffManagement() {
   const [modal, setModal] = useState("");
   const [editingStaff, setEditingStaff] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  const [formPermissions, setFormPermissions] = useState(buildPermissionState({}));
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const [assigning, setAssigning] = useState(false);
+  const [assignTarget, setAssignTarget] = useState(null);
+  const [assignPermissions, setAssignPermissions] = useState({});
 
   const loadData = useCallback(async (showRefresh = false) => {
     try {
@@ -120,7 +136,7 @@ export default function StaffManagement() {
 
       setUser(currentUser);
 
-      const isSuperAdmin = canManageStaff(currentUser);
+      const isSuperAdmin = checkSuperAdmin(currentUser);
 
       // For super admins, fetch all applications to populate sidebar dashboards
       const applicationsResponse = isSuperAdmin
@@ -130,9 +146,9 @@ export default function StaffManagement() {
       const applications = Array.isArray(applicationsResponse)
         ? applicationsResponse
         : applicationsResponse?.applications ||
-          applicationsResponse?.data?.applications ||
-          applicationsResponse?.data?.data?.applications ||
-          (Array.isArray(applicationsResponse?.data) ? applicationsResponse.data : []);
+        applicationsResponse?.data?.applications ||
+        applicationsResponse?.data?.data?.applications ||
+        (Array.isArray(applicationsResponse?.data) ? applicationsResponse.data : []);
 
       const visibleApplications = applications
         .filter((app) => app && app.is_active !== false)
@@ -149,17 +165,16 @@ export default function StaffManagement() {
 
       setDashboards(visibleApplications);
 
-      if (!isSuperAdmin) {
-        return;
-      }
-
       const [staffResponse, departmentsResponse] = await Promise.all([
         staffService.getStaff(),
-        applicationService.getDepartments(),
+        // Department list needs Departments read.
+        can(currentUser, "departments.read")
+          ? applicationService.getDepartments()
+          : Promise.resolve(null),
       ]);
 
       const staffList = getList(staffResponse, "staff");
-      const departmentList = getList(departmentsResponse, "departments");
+      const departmentList = departmentsResponse ? getList(departmentsResponse, "departments") : [];
 
       setStaff(staffList);
       setDepartments(departmentList.filter(d => d.is_active !== false));
@@ -211,6 +226,7 @@ export default function StaffManagement() {
   function openAddModal() {
     setEditingStaff(null);
     setForm({ ...emptyForm, department_id: departments[0]?.id || "" });
+    setFormPermissions(buildPermissionState({}));
     setError("");
     setModal("form");
   }
@@ -224,6 +240,7 @@ export default function StaffManagement() {
       department_id: String(member.department_id || ""),
       is_active: member.is_active ?? true,
     });
+    setFormPermissions(buildPermissionState(member.permissions));
     setError("");
     setModal("form");
   }
@@ -262,6 +279,8 @@ export default function StaffManagement() {
         return;
       }
 
+      const superAdmin = canAssignPermissions(user);
+
       if (editingStaff) {
         await staffService.updateStaff(editingStaff.id, {
           full_name: payload.full_name,
@@ -274,9 +293,13 @@ export default function StaffManagement() {
           await staffService.updateStatus(editingStaff.id, payload.is_active);
         }
 
+        if (superAdmin) {
+          await staffService.updatePermissions(editingStaff.id, formPermissions);
+        }
+
         setSuccess("Employee updated successfully.");
       } else {
-        await staffService.createStaff(payload);
+        await staffService.createStaff(superAdmin ? { ...payload, permissions: formPermissions } : payload);
         setSuccess("Employee created successfully.");
       }
 
@@ -326,6 +349,50 @@ export default function StaffManagement() {
     }
   }
 
+  function permissionsFor(member) {
+    return buildPermissionState(member?.permissions);
+  }
+
+  function openAssignModal(member = null) {
+    if (!canAssignPermissions(user)) return;
+    setAssignTarget({ staffId: member ? Number(member.id) : null });
+    setAssignPermissions(permissionsFor(member));
+  }
+
+  function closeAssignModal() {
+    setAssignTarget(null);
+    setAssignPermissions({});
+  }
+
+  async function handleAssignPermissions(event) {
+    event.preventDefault();
+
+    if (!canAssignPermissions(user)) return;
+
+    const staffId = assignTarget?.staffId;
+    if (!Number.isSafeInteger(staffId) || staffId <= 0) {
+      setError("Please select a staff member.");
+      return;
+    }
+
+    // Nothing is assigned by default. Read is auto-added by the matrix when needed.
+    const permissions = buildPermissionState(assignPermissions);
+
+    try {
+      setAssigning(true);
+      setError("");
+      setSuccess("");
+      await staffService.updatePermissions(staffId, permissions);
+      setSuccess("Employee permissions updated successfully.");
+      closeAssignModal();
+      await loadData(true);
+    } catch (err) {
+      setError(err.message || "Unable to update permissions.");
+    } finally {
+      setAssigning(false);
+    }
+  }
+
   async function handleLogout() {
     try {
       setLogoutLoading(true);
@@ -355,7 +422,7 @@ export default function StaffManagement() {
   }
 
   if (!user) return null;
-  if (!canManageStaff(user)) return <NoAccess />;
+  if (!can(user, "staff.read")) return <NoAccess />;
 
   return (
     <div className="h-screen overflow-hidden bg-bg-page text-primary flex">
@@ -416,13 +483,24 @@ export default function StaffManagement() {
                   Refresh
                 </button>
 
-                <button
-                  onClick={openAddModal}
-                  className="btn btn-primary btn-sm"
-                >
-                  <UserPlus size={18} />
-                  Add Employee
-                </button>
+                {can(user, "staff.create") && can(user, "departments.read") && (
+                  <button
+                    onClick={openAddModal}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <UserPlus size={18} />
+                    Add Employee
+                  </button>
+                )}
+
+                {/* {canAssignPermissions(user) && (
+                  <button
+                    onClick={() => openAssignModal()}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <UserKey size={18} /> Assign Permissions
+                  </button>
+                )} */}
               </div>
             </div>
 
@@ -621,30 +699,48 @@ export default function StaffManagement() {
                             <span className={`badge ${member.is_active ? "badge-success" : "badge-neutral"}`}>
                               {member.is_active ? "Active" : "Inactive"}
                             </span>
+                            {canAssignPermissions(user) && member.permissions && (
+                              <p className="mt-1 text-xs text-muted">{summarizePermissions(member.permissions)}</p>
+                            )}
                           </td>
                           <td className="text-right">
                             <div className="flex flex-wrap justify-end gap-2">
-                              <button
-                                onClick={() => openEditModal(member)}
-                                title="Edit employee"
-                                className="btn btn-ghost btn-sm"
-                              >
-                                <Pencil size={16} />
-                              </button>
-                              <button
-                                onClick={() => toggleStatus(member)}
-                                title={member.is_active ? "Disable employee" : "Enable employee"}
-                                className="btn btn-ghost btn-sm"
-                              >
-                                <Power size={16} />
-                              </button>
-                              <button
-                                onClick={() => deleteStaff(member)}
-                                title="Delete employee"
-                                className="btn btn-ghost btn-sm btn-danger"
-                              >
-                                <Trash2 size={16} />
-                              </button>
+                              {can(user, "staff.update") && (
+                                <button
+                                  onClick={() => openEditModal(member)}
+                                  title="Edit employee"
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  <Pencil size={16} />
+                                </button>
+                              )}
+                              {can(user, "staff.update") && (
+                                <button
+                                  onClick={() => toggleStatus(member)}
+                                  title={member.is_active ? "Disable employee" : "Enable employee"}
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  <Power size={16} />
+                                </button>
+                              )}
+                              {canAssignPermissions(user) && (
+                                <button
+                                  onClick={() => openAssignModal(member)}
+                                  title="Assign permissions"
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  <UserKey size={16} />
+                                </button>
+                              )}
+                              {can(user, "staff.delete") && (
+                                <button
+                                  onClick={() => deleteStaff(member)}
+                                  title="Delete employee"
+                                  className="btn btn-ghost btn-sm btn-danger"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -671,6 +767,10 @@ export default function StaffManagement() {
                       <h3 className="font-semibold text-lg mt-5">{member.full_name}</h3>
                       <p className="text-caption text-muted mt-1">ID: {member.id}</p>
 
+                      {canAssignPermissions(user) && member.permissions && (
+                        <p className="mt-1 text-xs text-muted">{summarizePermissions(member.permissions)}</p>
+                      )}
+
                       <div className="mt-3 space-y-2 text-sm text-secondary">
                         {member.mobile && (
                           <div className="flex items-center gap-2">
@@ -691,27 +791,42 @@ export default function StaffManagement() {
                       </div>
 
                       <div className="flex flex-wrap justify-end gap-2 mt-4 pt-4 border-t border-border-subtle">
-                        <button
-                          onClick={() => openEditModal(member)}
-                          title="Edit employee"
-                          className="btn btn-ghost btn-sm"
-                        >
-                          <Pencil size={16} />
-                        </button>
-                        <button
-                          onClick={() => toggleStatus(member)}
-                          title={member.is_active ? "Disable employee" : "Enable employee"}
-                          className="btn btn-ghost btn-sm"
-                        >
-                          <Power size={16} />
-                        </button>
-                        <button
-                          onClick={() => deleteStaff(member)}
-                          title="Delete employee"
-                          className="btn btn-ghost btn-sm btn-danger"
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                        {can(user, "staff.update") && (
+                          <button
+                            onClick={() => openEditModal(member)}
+                            title="Edit employee"
+                            className="btn btn-ghost btn-sm"
+                          >
+                            <Pencil size={16} />
+                          </button>
+                        )}
+                        {can(user, "staff.update") && (
+                          <button
+                            onClick={() => toggleStatus(member)}
+                            title={member.is_active ? "Disable employee" : "Enable employee"}
+                            className="btn btn-ghost btn-sm"
+                          >
+                            <Power size={16} />
+                          </button>
+                        )}
+                        {canAssignPermissions(user) && (
+                                <button
+                                  onClick={() => openAssignModal(member)}
+                                  title="Assign permissions"
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  <UserKey size={16} />
+                                </button>
+                              )}
+                              {can(user, "staff.delete") && (
+                          <button
+                            onClick={() => deleteStaff(member)}
+                            title="Delete employee"
+                            className="btn btn-ghost btn-sm btn-danger"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
                       </div>
                     </article>
                   ))}
@@ -781,6 +896,7 @@ export default function StaffManagement() {
                   />
                 </div>
 
+                {can(user, "departments.read") && (
                 <div className="field">
                   <label className="field-label">Department</label>
                   <select
@@ -798,8 +914,9 @@ export default function StaffManagement() {
                     ))}
                   </select>
                 </div>
+                )}
 
-                <label className="field field-checkbox">
+                {/* <label className="field field-checkbox">
                   <input
                     type="checkbox"
                     name="is_active"
@@ -808,7 +925,14 @@ export default function StaffManagement() {
                     className="field-checkbox-input"
                   />
                   <span className="field-checkbox-label">Employee is active</span>
-                </label>
+                </label> */}
+
+                {canAssignPermissions(user) && (
+                  <div className="space-y-2">
+                    <p className="field-label">Permissions</p>
+                    <PermissionMatrix value={formPermissions} onChange={setFormPermissions} />
+                  </div>
+                )}
 
                 <div className="modal-footer">
                   <button
@@ -825,6 +949,78 @@ export default function StaffManagement() {
                     className="btn btn-primary"
                   >
                     {saving ? "Saving..." : editingStaff ? "Save Changes" : "Create Employee"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {assignTarget && canAssignPermissions(user) && (
+        <div
+          className="modal-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !assigning) closeAssignModal();
+          }}
+        >
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="assign-modal-title" style={{ maxWidth: "560px" }}>
+            <div className="modal-header">
+              <h3 id="assign-modal-title" className="modal-title">
+                Assign Permissions
+              </h3>
+              <button
+                onClick={closeAssignModal}
+                className="modal-close"
+                aria-label="Close modal"
+              >
+                <X size={19} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <form onSubmit={handleAssignPermissions} className="space-y-5" noValidate>
+                <div className="field">
+                  <label className="field-label">Staff Member</label>
+                  <select
+                    className="field-select"
+                    value={assignTarget.staffId || ""}
+                    onChange={(e) => {
+                      const member = staff.find((m) => String(m.id) === e.target.value);
+                      setAssignTarget({ staffId: member ? Number(member.id) : null });
+                      setAssignPermissions(permissionsFor(member));
+                    }}
+                  >
+                    <option value="">-- Select a staff member --</option>
+                    {staff.map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <PermissionMatrix
+                  value={assignPermissions}
+                  onChange={setAssignPermissions}
+                  disabled={!assignTarget.staffId}
+                />
+
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    disabled={assigning}
+                    onClick={closeAssignModal}
+                    className="btn btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  
+                  <button
+                    type="submit"
+                    disabled={assigning || !assignTarget.staffId}
+                    className="btn btn-primary"
+                  >
+                    {assigning ? "Saving..." : "Save Permissions"}
                   </button>
                 </div>
               </form>

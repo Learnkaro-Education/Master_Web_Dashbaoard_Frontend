@@ -23,8 +23,9 @@ import applicationService from "../services/applicationService";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import NoAccess from "../components/NoAccess";
-import { canManageStaff } from "../utils/permissions";
-import { getApplicationIcon } from "../utils/applicationIcons";
+import { isSuperAdmin as checkSuperAdmin, can } from "../utils/permissions";
+import { applicationIconOptions, getApplicationIcon, ApplicationIcon } from "../utils/applicationIcons";
+import { sortApplications } from "../utils/applicationOrder";
 
 const emptyForm = {
   name: "",
@@ -109,42 +110,27 @@ export default function ApplicationsManagement() {
 
       setUser(currentUser);
 
-      const isSuperAdmin = canManageStaff(currentUser);
+      const superAdmin = checkSuperAdmin(currentUser);
 
-      const [appsResponse, departmentsResponse] = await Promise.all([
+      // Catalog (read is available to everyone), the staff member's own assigned apps
+      // for the sidebar, and departments for the assign-departments modal.
+      const [appsResponse, myAppsResponse, departmentsResponse] = await Promise.all([
         applicationService.getAllApplications(),
-        applicationService.getDepartments(),
+        superAdmin ? Promise.resolve(null) : applicationService.getMyApplications(),
+        // Departments are needed only for "Assign Departments" and require Departments read.
+        can(currentUser, "departments.read")
+          ? applicationService.getDepartments()
+          : Promise.resolve(null),
       ]);
 
-      const applications = Array.isArray(appsResponse)
-        ? appsResponse
-        : appsResponse?.applications ||
-          appsResponse?.data?.applications ||
-          appsResponse?.data?.data?.applications ||
-          (Array.isArray(appsResponse?.data) ? appsResponse.data : []);
-
-      const visibleApplications = applications
-        .filter((app) => app && app.is_active !== false)
-        .map((app) => ({
-          ...app,
-          id: app.id,
-          slug: app.slug,
-          name: app.name,
-          category: app.category || "Other",
-          type: app.type || "external",
-          url: app.url || app.external_url || "",
-          description: app.description || "",
-        }));
-
-      setDashboards(visibleApplications);
-
       const applicationList = getList(appsResponse, "applications");
+      const sidebarList = myAppsResponse
+        ? getList(myAppsResponse, "applications")
+        : applicationList;
 
-      setApps(applicationList);
-      setDashboards(
-        applicationList.filter((app) => app && app.is_active !== false)
-      );
-      setDepartments(getList(departmentsResponse, "departments"));
+      setApps(sortApplications(applicationList));
+      setDashboards(sortApplications(sidebarList.filter((app) => app && app.is_active !== false)));
+      setDepartments(departmentsResponse ? getList(departmentsResponse, "departments") : []);
     } catch (err) {
       if (err?.status === 401) {
         navigate("/login", {
@@ -189,9 +175,19 @@ export default function ApplicationsManagement() {
     (app) => (app.departments || []).length > 0
   ).length;
 
+  // Debug: log user passed to Sidebar
+  console.log("=== ApplicationManagement passing user to Sidebar ===");
+  console.log("User:", user);
+  console.log("User role:", user?.role);
+  console.log("User permissions:", user?.permissions);
+  console.log("=====================");
+
+  // Adding an app grows the catalog by one, so a new app may use up to apps.length + 1.
+  const maxSortOrder = editingApp ? apps.length : apps.length + 1;
+
   function openAddModal() {
     setEditingApp(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm, sort_order: String(apps.length) });
     setError("");
     setModal("form");
   }
@@ -202,12 +198,12 @@ export default function ApplicationsManagement() {
       name: app.name || "",
       slug: app.slug || "",
       category: app.category || "Other",
-      icon: app.icon || "app-window",
+      icon: applicationIconOptions.includes(app.icon) ? app.icon : "app-window",
       type: app.type || "external",
       url: app.url || "",
       description: app.description || "",
       is_active: app.is_active ?? true,
-      sort_order: app.sort_order ?? 0,
+      sort_order: String(Math.min(Math.max(Number(app.sort_order) || 0, 0), apps.length)),
     });
     setError("");
     setModal("form");
@@ -215,6 +211,14 @@ export default function ApplicationsManagement() {
 
   function updateField(event) {
     const { name, value, type, checked } = event.target;
+
+    if (name === "sort_order") {
+      // Digits only, never negative, never above the allowed maximum.
+      const digits = value.replace(/\D/g, "").slice(0, 6);
+      const clamped = digits === "" ? "" : String(Math.min(Number(digits), maxSortOrder));
+      setForm((previous) => ({ ...previous, sort_order: clamped }));
+      return;
+    }
 
     setForm((previous) => ({
       ...previous,
@@ -229,12 +233,19 @@ export default function ApplicationsManagement() {
       setSaving(true);
       setError("");
 
+      const sortOrder = form.sort_order === "" ? 0 : Number(form.sort_order);
+
+      if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > maxSortOrder) {
+        setError(`Sort order must be a whole number from 0 to ${maxSortOrder}.`);
+        return;
+      }
+
       const payload = {
         ...form,
         name: form.name.trim(),
         slug: form.slug.trim().toLowerCase(),
-        url: form.type === "external" ? form.url.trim() : "",
-        sort_order: Number(form.sort_order) || 0,
+        url: form.url.trim(),
+        sort_order: sortOrder,
       };
 
       if (editingApp) {
@@ -361,7 +372,7 @@ export default function ApplicationsManagement() {
   }
 
   if (!user) return null;
-  if (!canManageStaff(user)) return <NoAccess />;
+  if (!can(user, "applications.read")) return <NoAccess />;
 
   return (
     <div className="h-screen overflow-hidden bg-bg-page text-primary flex">
@@ -422,13 +433,15 @@ export default function ApplicationsManagement() {
                   Refresh
                 </button>
 
-                <button
-                  onClick={openAddModal}
-                  className="btn btn-primary btn-sm"
-                >
-                  <Plus size={18} />
-                  Add Application
-                </button>
+                {can(user, "applications.create") && (
+                  <button
+                    onClick={openAddModal}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <Plus size={18} />
+                    Add Application
+                  </button>
+                )}
               </div>
             </div>
 
@@ -618,34 +631,42 @@ export default function ApplicationsManagement() {
                           </td>
                           <td className="text-right">
                             <div className="flex flex-wrap justify-end gap-2">
-                              <button
-                                onClick={() => openAssignment(app)}
-                                title="Assign departments"
-                                className="btn btn-ghost btn-sm"
-                              >
-                                <Users size={16} />
-                              </button>
-                              <button
-                                onClick={() => openEditModal(app)}
-                                title="Edit application"
-                                className="btn btn-ghost btn-sm"
-                              >
-                                <Pencil size={16} />
-                              </button>
-                              <button
-                                onClick={() => toggleStatus(app)}
-                                title={app.is_active ? "Disable application" : "Enable application"}
-                                className="btn btn-ghost btn-sm"
-                              >
-                                <Power size={16} />
-                              </button>
-                              <button
-                                onClick={() => deleteApp(app)}
-                                title="Delete application"
-                                className="btn btn-ghost btn-sm btn-danger"
-                              >
-                                <Trash2 size={16} />
-                              </button>
+                              {can(user, "applications.update") && can(user, "departments.read") && (
+                                <button
+                                  onClick={() => openAssignment(app)}
+                                  title="Assign departments"
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  <Users size={16} />
+                                </button>
+                              )}
+                              {can(user, "applications.update") && (
+                                <button
+                                  onClick={() => openEditModal(app)}
+                                  title="Edit application"
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  <Pencil size={16} />
+                                </button>
+                              )}
+                              {can(user, "applications.update") && (
+                                <button
+                                  onClick={() => toggleStatus(app)}
+                                  title={app.is_active ? "Disable application" : "Enable application"}
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  <Power size={16} />
+                                </button>
+                              )}
+                              {can(user, "applications.delete") && (
+                                <button
+                                  onClick={() => deleteApp(app)}
+                                  title="Delete application"
+                                  className="btn btn-ghost btn-sm btn-danger"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -684,34 +705,42 @@ export default function ApplicationsManagement() {
                       </div>
 
                       <div className="flex flex-wrap justify-end gap-2 mt-4 pt-4 border-t border-border-subtle">
-                        <button
-                          onClick={() => openAssignment(app)}
-                          title="Assign departments"
-                          className="btn btn-ghost btn-sm"
-                        >
-                          <Users size={16} />
-                        </button>
-                        <button
-                          onClick={() => openEditModal(app)}
-                          title="Edit application"
-                          className="btn btn-ghost btn-sm"
-                        >
-                          <Pencil size={16} />
-                        </button>
-                        <button
-                          onClick={() => toggleStatus(app)}
-                          title={app.is_active ? "Disable application" : "Enable application"}
-                          className="btn btn-ghost btn-sm"
-                        >
-                          <Power size={16} />
-                        </button>
-                        <button
-                          onClick={() => deleteApp(app)}
-                          title="Delete application"
-                          className="btn btn-ghost btn-sm btn-danger"
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                        {can(user, "applications.update") && can(user, "departments.read") && (
+                          <button
+                            onClick={() => openAssignment(app)}
+                            title="Assign departments"
+                            className="btn btn-ghost btn-sm"
+                          >
+                            <Users size={16} />
+                          </button>
+                        )}
+                        {can(user, "applications.update") && (
+                          <button
+                            onClick={() => openEditModal(app)}
+                            title="Edit application"
+                            className="btn btn-ghost btn-sm"
+                          >
+                            <Pencil size={16} />
+                          </button>
+                        )}
+                        {can(user, "applications.update") && (
+                          <button
+                            onClick={() => toggleStatus(app)}
+                            title={app.is_active ? "Disable application" : "Enable application"}
+                            className="btn btn-ghost btn-sm"
+                          >
+                            <Power size={16} />
+                          </button>
+                        )}
+                        {can(user, "applications.delete") && (
+                          <button
+                            onClick={() => deleteApp(app)}
+                            title="Delete application"
+                            className="btn btn-ghost btn-sm btn-danger"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
                       </div>
                     </article>
                   ))}
@@ -795,29 +824,37 @@ export default function ApplicationsManagement() {
                   </div>
                 </div>
 
-                {form.type === "external" && (
-                  <div className="field">
-                    <label className="field-label">Application URL</label>
-                    <input
-                      type="url"
-                      name="url"
-                      value={form.url}
-                      onChange={updateField}
-                      placeholder="https://example.com"
-                      className="field-input"
-                    />
-                  </div>
-                )}
+                <div className="field">
+                  <label className="field-label">Application URL</label>
+                  <input
+                    type="url"
+                    name="url"
+                    value={form.url}
+                    onChange={updateField}
+                    placeholder="https://example.com"
+                    className="field-input"
+                  />
+                </div>
 
                 <div className="field">
-                  <label className="field-label">Icon name</label>
-                  <input
+                  <label className="field-label flex items-center gap-2">
+                    Icon name
+                    <span className="text-brand">
+                      <ApplicationIcon application={{ icon: form.icon }} size={18} />
+                    </span>
+                  </label>
+                  <select
                     name="icon"
                     value={form.icon}
                     onChange={updateField}
-                    placeholder="app-window"
-                    className="field-input"
-                  />
+                    className="field-select"
+                  >
+                    {applicationIconOptions.map((iconKey) => (
+                      <option key={iconKey} value={iconKey}>
+                        {iconKey}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="field">
@@ -835,15 +872,29 @@ export default function ApplicationsManagement() {
                 <div className="field">
                   <label className="field-label">Sort order</label>
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     name="sort_order"
                     value={form.sort_order}
                     onChange={updateField}
+                    onKeyDown={(event) => {
+                      if (["-", "+", "e", "E", ".", ","].includes(event.key)) event.preventDefault();
+                    }}
+                    onBlur={() =>
+                      setForm((previous) => ({
+                        ...previous,
+                        sort_order: previous.sort_order === "" ? "0" : previous.sort_order,
+                      }))
+                    }
                     className="field-input"
                   />
+                  {/* <p className="text-xs text-muted mt-1">
+                    Whole number from 0 to {maxSortOrder}. Lower numbers appear first.
+                  </p> */}
                 </div>
 
-                <label className="field field-checkbox">
+                {/* <label className="field field-checkbox">
                   <input
                     type="checkbox"
                     name="is_active"
@@ -851,8 +902,9 @@ export default function ApplicationsManagement() {
                     onChange={updateField}
                     className="field-checkbox-input"
                   />
+                  <span className="checkmark" aria-hidden="true" />
                   <span className="field-checkbox-label">Application is active</span>
-                </label>
+                </label> */}
 
                 <div className="modal-footer">
                   <button
@@ -903,34 +955,33 @@ export default function ApplicationsManagement() {
               </p>
 
               <div className="flex flex-wrap gap-3">
-                  {departments.length === 0 ? (
-                    <p className="text-sm text-muted p-4 text-center">
-                      No active departments were returned by the server.
-                    </p>
-                  ) : (
-                    departments.map((department) => {
-                      const isSelected = selectedDepartments.includes(Number(department.id));
-                      return (
-                        <label
-                          key={department.id}
-                          className={`cursor-pointer px-4 py-2 rounded-full border text-sm transition-colors ${
-                            isSelected
-                              ? "bg-brand text-white border-brand"
-                              : "bg-bg-card hover:bg-bg-elevated border-border-default text-primary"
+                {departments.length === 0 ? (
+                  <p className="text-sm text-muted p-4 text-center">
+                    No active departments were returned by the server.
+                  </p>
+                ) : (
+                  departments.map((department) => {
+                    const isSelected = selectedDepartments.includes(Number(department.id));
+                    return (
+                      <label
+                        key={department.id}
+                        className={`cursor-pointer px-4 py-2 rounded-full border text-sm transition-colors ${isSelected
+                            ? "bg-brand text-white border-brand"
+                            : "bg-bg-card hover:bg-bg-elevated border-border-default text-primary"
                           }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleDepartment(department.id)}
-                            className="hidden"
-                          />
-                          {department.name}
-                        </label>
-                      );
-                    })
-                  )}
-                </div>
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleDepartment(department.id)}
+                          className="hidden"
+                        />
+                        {department.name}
+                      </label>
+                    );
+                  })
+                )}
+              </div>
 
               <div className="modal-footer">
                 <button

@@ -1,5 +1,5 @@
 import { LayoutDashboard, Users, TrendingUp, Settings, Wallet, Megaphone, Headset, MoreHorizontal, LogOut, ShieldCheck, ChevronRight, ExternalLink, AppWindow, Bitcoin, Activity, Menu, X, PanelLeftClose, PanelLeftOpen, ChartCandlestick, Building2, UserCheck } from "lucide-react";
-import { canManageStaff, canOpenDashboard } from "../utils/permissions";
+import { canOpenDashboard, isSuperAdmin as checkSuperAdmin, canViewSection, canSeeAdministration } from "../utils/permissions";
 import { getApplicationIcon } from "../utils/applicationIcons";
 
 const departmentIcons = {
@@ -55,8 +55,13 @@ export default function Sidebar({
     return groups;
   }, {});
 
-  const hasAdminAccess = canManageStaff(user);
-  const isSuperAdmin = user?.role === "super_admin" || user?.role === "superadmin";
+  const isSuperAdmin = checkSuperAdmin(user);
+  // A menu item appears only for sections where the Super Admin assigned Read
+  // (any Create/Update/Delete implies Read). No Read anywhere = no Administration group.
+  const showApplicationsNav = canViewSection(user, "applications");
+  const showStaffNav = canViewSection(user, "staff");
+  const showDepartmentsNav = canViewSection(user, "departments");
+  const hasAnyAdminNav = canSeeAdministration(user);
 
   const renderDashboard = (dashboard) => {
     if (!canOpenDashboard(user, dashboard)) return null;
@@ -222,7 +227,7 @@ export default function Sidebar({
           )}
 
           {/* ADMIN PANEL */}
-          {hasAdminAccess && (
+          {hasAnyAdminNav && (
             <section>
               {!collapsed && (
                 <p className="px-2 mb-2 text-caption text-muted">
@@ -231,50 +236,56 @@ export default function Sidebar({
               )}
 
               <div className="space-y-1">
-                <button
-                  title={collapsed ? "Applications Management" : undefined}
-                  onClick={() => {
-                    onOpenApplications?.();
-                    onCloseMobile();
-                  }}
-                  className={`
-                    w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-secondary hover:text-primary hover:bg-bg-card-hover transition-all duration-150 active:scale-95
-                    ${collapsed ? "justify-center" : "justify-start"}
-                  `}
-                >
-                  <AppWindow size={18} style={{ color: "currentColor" }} />
-                  {!collapsed && <span>Applications</span>}
-                </button>
+                {showApplicationsNav && (
+                  <button
+                    title={collapsed ? "Applications Management" : undefined}
+                    onClick={() => {
+                      onOpenApplications?.();
+                      onCloseMobile();
+                    }}
+                    className={`
+                      w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-secondary hover:text-primary hover:bg-bg-card-hover transition-all duration-150 active:scale-95
+                      ${collapsed ? "justify-center" : "justify-start"}
+                    `}
+                  >
+                    <AppWindow size={18} style={{ color: "currentColor" }} />
+                    {!collapsed && <span>Applications</span>}
+                  </button>
+                )}
 
-                <button
-                  title={collapsed ? "Staff Management" : undefined}
-                  onClick={() => {
-                    onOpenStaff?.();
-                    onCloseMobile();
-                  }}
-                  className={`
-                    w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-secondary hover:text-primary hover:bg-bg-card-hover transition-all duration-150 active:scale-95
-                    ${collapsed ? "justify-center" : "justify-start"}
-                  `}
-                >
-                  <UserCheck size={18} style={{ color: "currentColor" }} />
-                  {!collapsed && <span>Staff</span>}
-                </button>
+                {showStaffNav && (
+                  <button
+                    title={collapsed ? "Staff Management" : undefined}
+                    onClick={() => {
+                      onOpenStaff?.();
+                      onCloseMobile();
+                    }}
+                    className={`
+                      w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-secondary hover:text-primary hover:bg-bg-card-hover transition-all duration-150 active:scale-95
+                      ${collapsed ? "justify-center" : "justify-start"}
+                    `}
+                  >
+                    <UserCheck size={18} style={{ color: "currentColor" }} />
+                    {!collapsed && <span>Staff</span>}
+                  </button>
+                )}
 
-                <button
-                  title={collapsed ? "Department Management" : undefined}
-                  onClick={() => {
-                    onOpenDepartments?.();
-                    onCloseMobile();
-                  }}
-                  className={`
-                    w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-secondary hover:text-primary hover:bg-bg-card-hover transition-all duration-150 active:scale-95
-                    ${collapsed ? "justify-center" : "justify-start"}
-                  `}
-                >
-                  <Building2 size={18} style={{ color: "currentColor" }} />
-                  {!collapsed && <span>Departments</span>}
-                </button>
+                {showDepartmentsNav && (
+                  <button
+                    title={collapsed ? "Department Management" : undefined}
+                    onClick={() => {
+                      onOpenDepartments?.();
+                      onCloseMobile();
+                    }}
+                    className={`
+                      w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-secondary hover:text-primary hover:bg-bg-card-hover transition-all duration-150 active:scale-95
+                      ${collapsed ? "justify-center" : "justify-start"}
+                    `}
+                  >
+                    <Building2 size={18} style={{ color: "currentColor" }} />
+                    {!collapsed && <span>Departments</span>}
+                  </button>
+                )}
               </div>
             </section>
           )}

@@ -55,8 +55,8 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.25);
 }
-scrollbar-width: thin;
-scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+/* scrollbar-width: thin;
+scrollbar-color: rgba(255, 255, 255, 0.15) transparent; */
 
 /* ==========================================================================
    Input field styling - replaces .modal-input and .input-field

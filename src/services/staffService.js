@@ -1,15 +1,21 @@
-const API_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = import.meta.env.VITE_API_URL;
+
+// console.log(API_URL)
 
 async function request(endpoint, options = {}) {
-  const response = await fetch(`${API_URL}/api/staff${endpoint}`, {
-    ...options,
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
+  let response;
+  try {
+    response = await fetch(`${API_URL}/api/staff${endpoint}`, {
+      ...options,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });
+  } catch {
+    throw new Error("Unable to connect to the server.");
+  }
 
   const data = await response.json().catch(() => ({}));
 
@@ -61,6 +67,13 @@ const staffService = {
     return request(`/${id}/status`, {
       method: "PATCH",
       body: JSON.stringify({ is_active }),
+    });
+  },
+
+  updatePermissions(id, permissions) {
+    return request(`/${id}/permissions`, {
+      method: "PATCH",
+      body: JSON.stringify({ permissions }),
     });
   },
 };

@@ -23,6 +23,7 @@ import applicationService from "../services/applicationService";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import NoAccess from "../components/NoAccess";
+import CheckboxField from "../components/CheckboxField";
 import { isSuperAdmin as checkSuperAdmin, can } from "../utils/permissions";
 import { applicationIconOptions, getApplicationIcon, ApplicationIcon } from "../utils/applicationIcons";
 import { sortApplications } from "../utils/applicationOrder";
@@ -824,6 +825,7 @@ export default function ApplicationsManagement() {
                   </div>
                 </div>
 
+                {/* {form.type === "external" && ( */}
                 <div className="field">
                   <label className="field-label">Application URL</label>
                   <input
@@ -835,6 +837,7 @@ export default function ApplicationsManagement() {
                     className="field-input"
                   />
                 </div>
+                {/* )} */}
 
                 <div className="field">
                   <label className="field-label flex items-center gap-2">
@@ -870,7 +873,7 @@ export default function ApplicationsManagement() {
                 </div>
 
                 <div className="field">
-                  <label className="field-label">Sort order</label>
+                  <label className="field-label">My sort order</label>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -889,22 +892,17 @@ export default function ApplicationsManagement() {
                     }
                     className="field-input"
                   />
-                  {/* <p className="text-xs text-muted mt-1">
-                    Whole number from 0 to {maxSortOrder}. Lower numbers appear first.
-                  </p> */}
+                  <p className="text-xs text-muted mt-1">
+                    Your personal position, 0 to {maxSortOrder}. Lower numbers appear first. Only your own view changes.
+                  </p>
                 </div>
 
-                {/* <label className="field field-checkbox">
-                  <input
-                    type="checkbox"
-                    name="is_active"
-                    checked={form.is_active}
-                    onChange={updateField}
-                    className="field-checkbox-input"
-                  />
-                  <span className="checkmark" aria-hidden="true" />
-                  <span className="field-checkbox-label">Application is active</span>
-                </label> */}
+                <CheckboxField
+                  name="is_active"
+                  checked={form.is_active}
+                  onChange={updateField}
+                  label="Application is active"
+                />
 
                 <div className="modal-footer">
                   <button

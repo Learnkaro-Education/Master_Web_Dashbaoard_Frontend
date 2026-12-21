@@ -55,7 +55,7 @@ const departmentService = {
 
   updateStatus(id, is_active) {
     return request(`/${id}/status`, {
-      method: "PATCH",
+      method: "PUT",
       body: JSON.stringify({ is_active }),
     });
   },

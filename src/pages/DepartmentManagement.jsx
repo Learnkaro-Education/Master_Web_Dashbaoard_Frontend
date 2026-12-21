@@ -26,6 +26,7 @@ import staffService from "../services/staffService";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import NoAccess from "../components/NoAccess";
+import CheckboxField from "../components/CheckboxField";
 import { isSuperAdmin as checkSuperAdmin, can } from "../utils/permissions";
 
 const emptyForm = {
@@ -708,16 +709,12 @@ export default function DepartmentManagement() {
                   />
                 </div>
 
-                {/* <label className="field field-checkbox">
-                  <input
-                    type="checkbox"
-                    name="is_active"
-                    checked={form.is_active}
-                    onChange={updateField}
-                    className="field-checkbox-input"
-                  />
-                  <span className="field-checkbox-label">Department is active</span>
-                </label> */}
+                <CheckboxField
+                  name="is_active"
+                  checked={form.is_active}
+                  onChange={updateField}
+                  label="Department is active"
+                />
 
                 <div className="modal-footer">
                   <button

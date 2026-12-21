@@ -63,9 +63,14 @@ const staffService = {
     });
   },
 
+  // Active departments (id, name) for the employee form; needs staff create/update.
+  getDepartmentOptions() {
+    return request("/departments");
+  },
+
   updateStatus(id, is_active) {
     return request(`/${id}/status`, {
-      method: "PATCH",
+      method: "PUT",
       body: JSON.stringify({ is_active }),
     });
   },

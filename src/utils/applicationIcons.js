@@ -18,7 +18,6 @@ import {
 
 // One shared icon map for Sidebar and Dashboard.
 const applicationIconMap = {
-
     // Application slugs
     // crypto: Bitcoin,
     // "crypto-trade": Bitcoin,

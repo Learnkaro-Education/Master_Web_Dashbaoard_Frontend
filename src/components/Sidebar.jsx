@@ -1,6 +1,7 @@
 import { LayoutDashboard, Users, TrendingUp, Settings, Wallet, Megaphone, Headset, MoreHorizontal, LogOut, ShieldCheck, ChevronRight, ExternalLink, AppWindow, Bitcoin, Activity, Menu, X, PanelLeftClose, PanelLeftOpen, ChartCandlestick, Building2, UserCheck } from "lucide-react";
 import { canOpenDashboard, isSuperAdmin as checkSuperAdmin, canViewSection, canSeeAdministration } from "../utils/permissions";
 import { getApplicationIcon } from "../utils/applicationIcons";
+import { sortApplications } from "../utils/applicationOrder";
 
 const departmentIcons = {
   HR: Users,
@@ -43,7 +44,7 @@ export default function Sidebar({
   onOpenStaff,
   onOpenDepartments,
 }) {
-  const groupedDashboards = dashboards.reduce((groups, dashboard) => {
+  const groupedDashboards = sortApplications(dashboards).reduce((groups, dashboard) => {
     const department = dashboard.department || "Web Apps";
 
     if (!groups[department]) {

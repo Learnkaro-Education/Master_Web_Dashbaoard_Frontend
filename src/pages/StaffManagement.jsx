@@ -30,6 +30,7 @@ import applicationService from "../services/applicationService";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import NoAccess from "../components/NoAccess";
+import CheckboxField from "../components/CheckboxField";
 import PermissionMatrix from "../components/PermissionMatrix";
 import {
   can,
@@ -167,10 +168,13 @@ export default function StaffManagement() {
 
       const [staffResponse, departmentsResponse] = await Promise.all([
         staffService.getStaff(),
-        // Department list needs Departments read.
+        // Full list with Departments read; otherwise a minimal list is enough to
+        // add or edit employees (needs Staff create/update only).
         can(currentUser, "departments.read")
           ? applicationService.getDepartments()
-          : Promise.resolve(null),
+          : can(currentUser, "staff.create") || can(currentUser, "staff.update")
+            ? staffService.getDepartmentOptions()
+            : Promise.resolve(null),
       ]);
 
       const staffList = getList(staffResponse, "staff");
@@ -483,7 +487,7 @@ export default function StaffManagement() {
                   Refresh
                 </button>
 
-                {can(user, "staff.create") && can(user, "departments.read") && (
+                {can(user, "staff.create") && (
                   <button
                     onClick={openAddModal}
                     className="btn btn-primary btn-sm"
@@ -896,7 +900,6 @@ export default function StaffManagement() {
                   />
                 </div>
 
-                {can(user, "departments.read") && (
                 <div className="field">
                   <label className="field-label">Department</label>
                   <select
@@ -914,18 +917,13 @@ export default function StaffManagement() {
                     ))}
                   </select>
                 </div>
-                )}
 
-                {/* <label className="field field-checkbox">
-                  <input
-                    type="checkbox"
-                    name="is_active"
-                    checked={form.is_active}
-                    onChange={updateField}
-                    className="field-checkbox-input"
-                  />
-                  <span className="field-checkbox-label">Employee is active</span>
-                </label> */}
+                <CheckboxField
+                  name="is_active"
+                  checked={form.is_active}
+                  onChange={updateField}
+                  label="Employee is active"
+                />
 
                 {canAssignPermissions(user) && (
                   <div className="space-y-2">
@@ -1014,7 +1012,6 @@ export default function StaffManagement() {
                   >
                     Cancel
                   </button>
-                  
                   <button
                     type="submit"
                     disabled={assigning || !assignTarget.staffId}

@@ -10,7 +10,8 @@ import {
   canOpenDashboard,
   isSuperAdmin as checkSuperAdmin,
 } from "../utils/permissions";
-import { getApplicationIcon } from "../utils/applicationIcons";
+import { ApplicationIcon } from "../utils/applicationIcons";
+import { sortApplications } from "../utils/applicationOrder";
 import applicationService from "../services/applicationService";
 
 // Fallback URLs for known applications.
@@ -89,11 +90,12 @@ export default function Dashboard() {
           type: app.type || "external",
           url: app.url || app.external_url || "",
           description: app.description || "",
-          // Convert backend icon names into actual React components.
-          icon: getApplicationIcon(app),
+          // Keep the backend icon name so Sidebar and Dashboard resolve the same icon.
+          icon: app.icon,
+          sort_order: app.sort_order,
         }));
 
-      setDashboards(visibleApplications);
+      setDashboards(sortApplications(visibleApplications));
       setAccessError(false);
 
     } catch (error) {
@@ -384,7 +386,7 @@ export default function Dashboard() {
                     >
                       <div className="flex items-start justify-between">
                         <div className="w-12 h-12 rounded-lg bg-brand-muted text-brand flex items-center justify-center">
-                          <app.icon size={24} style={{ color: "currentColor" }} />
+                          <ApplicationIcon application={app} size={24} style={{ color: "currentColor" }} />
                         </div>
 
                         {/* {app.url && (
